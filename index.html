@@ -53,10 +53,10 @@ body{min-height:100dvh;padding:clamp(12px,3dvh,32px) clamp(12px,3vw,32px)}
 }
 
 /* Login artwork and surface treatment shared across both themes. */
-:root{--hero-base:#122019;--hero-ink:#f5faf6;--hero-accent:#9fe3bd;--hero-muted:#ceddd3;--shell-edge:#ffffff13;--primary-start:#91e2bb;--primary-end:#65cea1}
-[data-theme=light]{--shell-edge:#162b211c;--primary-start:#0b805c;--primary-end:#07684b}
+:root{--hero-base:#122019;--hero-ink:#f5faf6;--hero-accent:#9fe3bd;--hero-muted:#ceddd3;--primary-start:#91e2bb;--primary-end:#65cea1}
+[data-theme=light]{--primary-start:#0b805c;--primary-end:#07684b}
 body{background:radial-gradient(ellipse at 12% 20%,color-mix(in srgb,var(--brand-accent) 10%,transparent),transparent 55%),var(--page)}
-.shell{border:1px solid var(--shell-edge);background:var(--panel);box-shadow:0 26px 75px #06130d35}
+.shell{border:1px solid #000;background:var(--panel);box-shadow:0 26px 75px #06130d35}
 .hero{color:var(--hero-ink);border-bottom-right-radius:64px}
 .wordmark{--brand-accent:var(--hero-accent)}
 .brand-sub{color:var(--hero-muted);opacity:1}
