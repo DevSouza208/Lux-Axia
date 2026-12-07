@@ -484,6 +484,18 @@ html[data-theme] body{background:var(--workspace-bg)}
   .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(6,minmax(0,1fr))}
   .sidebar-collapsed .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(7,minmax(0,1fr))}
 }
+
+#image-crop{width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 24px);padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--workspace-surface);color:var(--ink)}
+#image-crop::backdrop{background:#000a}
+#image-crop form{display:grid;gap:10px}
+#image-crop h2{margin:0;font-size:1.2rem}
+#image-crop canvas{display:block;width:min(100%,48dvh);aspect-ratio:1;justify-self:center;background:var(--field);border:1px solid var(--line);border-radius:8px}
+#image-crop label{display:grid;grid-template-columns:8.5rem minmax(0,1fr);align-items:center;font-size:.85rem}
+#image-crop input[type=range]{width:100%;padding:0;height:auto;accent-color:var(--accent)}
+.image-crop-actions{display:flex;justify-content:flex-end;gap:8px}
+.image-crop-actions button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+#image-crop-apply{background:#087e60;color:white}
+#image-crop-apply:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -766,8 +778,124 @@ html[data-theme] body{background:var(--workspace-bg)}
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
 </main>
+<dialog id="image-crop" aria-labelledby="image-crop-title">
+  <form method="dialog">
+    <h2 id="image-crop-title">Recortar imagem</h2>
+    <canvas id="image-crop-preview" width="360" height="360" role="img" aria-label="Prévia do recorte quadrado"></canvas>
+    <label>Zoom <input id="image-crop-zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+    <label>Posição horizontal <input id="image-crop-x" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+    <label>Posição vertical <input id="image-crop-y" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+    <p id="image-crop-status" role="status" hidden></p>
+    <div class="image-crop-actions">
+      <button value="cancel">Cancelar</button>
+      <button id="image-crop-apply" value="apply">Usar recorte</button>
+    </div>
+  </form>
+</dialog>
 <script>
 const get = id => document.getElementById(id);
+
+const cropDialog = get('image-crop');
+const cropPreview = get('image-crop-preview');
+const cropZoom = get('image-crop-zoom');
+const cropX = get('image-crop-x');
+const cropY = get('image-crop-y');
+const cropApply = get('image-crop-apply');
+const cropStatus = get('image-crop-status');
+
+async function cropSquareImage(file) {
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  const context = cropPreview.getContext('2d');
+  let ready = false;
+  const controls = [cropZoom, cropX, cropY];
+  const draw = (canvas, ctx) => {
+    const side = Math.min(image.naturalWidth, image.naturalHeight) / cropZoom.valueAsNumber;
+    const left = (image.naturalWidth - side) * cropX.valueAsNumber;
+    const top = (image.naturalHeight - side) * cropY.valueAsNumber;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, left, top, side, side, 0, 0, canvas.width, canvas.height);
+  };
+  const preview = () => {
+    if (ready) draw(cropPreview, context);
+  };
+
+  cropZoom.value = '1';
+  cropX.value = cropY.value = '0.5';
+  cropApply.disabled = true;
+  cropStatus.hidden = true;
+  context.clearRect(0, 0, cropPreview.width, cropPreview.height);
+  cropDialog.returnValue = 'cancel';
+  for (const control of controls) control.addEventListener('input', preview);
+
+  try {
+    const closed = new Promise(resolve => cropDialog.addEventListener('close', resolve, { once: true }));
+    cropDialog.showModal();
+    image.src = url;
+    image.decode().then(() => {
+      if (!cropDialog.open || image.src !== url) return;
+      ready = true;
+      preview();
+      cropApply.disabled = false;
+    }).catch(() => {
+      if (!cropDialog.open || image.src !== url) return;
+      cropStatus.textContent = 'Não foi possível abrir essa imagem.';
+      cropStatus.hidden = false;
+    });
+    await closed;
+    if (cropDialog.returnValue !== 'apply' || !ready) return null;
+
+    const output = document.createElement('canvas');
+    output.width = output.height = Math.max(1, Math.min(800, Math.floor(
+      Math.min(image.naturalWidth, image.naturalHeight) / cropZoom.valueAsNumber
+    )));
+    draw(output, output.getContext('2d'));
+    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const blob = await new Promise(resolve => output.toBlob(resolve, type, 0.9));
+    if (!blob) throw new Error('Não foi possível salvar o recorte.');
+    const extension = blob.type === 'image/jpeg' ? '.jpg' : blob.type === 'image/png' ? '.png' : '.webp';
+    return new File([blob], file.name.replace(/\\.[^.]+$/, '') + extension, { type: blob.type });
+  } finally {
+    image.removeAttribute('src');
+    URL.revokeObjectURL(url);
+    for (const control of controls) control.removeEventListener('input', preview);
+  }
+}
+
+for (const [fieldId, statusId] of [
+  ['company-logo', 'draft-status'],
+  ['product-photo', 'product-form-status'],
+  ['recipe-photo', 'recipe-form-status']
+]) {
+  const field = get(fieldId);
+  let previousFile;
+  let approvedFile;
+  field.addEventListener('click', () => { previousFile = field.files[0]; });
+  field.addEventListener('change', async event => {
+    const file = field.files[0];
+    if (!file || file === approvedFile || file.size > 3 * 1024 * 1024 ||
+        !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return;
+    event.stopImmediatePropagation();
+    const previous = previousFile;
+    previousFile = undefined;
+    let cropped;
+    try {
+      cropped = await cropSquareImage(file);
+    } catch (error) {
+      const status = get(statusId);
+      if (status) status.textContent = error.message;
+    }
+    if (field.files[0] !== file) return;
+    const files = new DataTransfer();
+    if (cropped || previous) files.items.add(cropped || previous);
+    field.files = files.files;
+    if (cropped) {
+      approvedFile = field.files[0];
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }, true);
+}
+
 const root = document.documentElement;
 const theme = get('theme');
 function setTheme(value) {
