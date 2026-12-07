@@ -94,6 +94,24 @@ input:not([type=checkbox]){border-color:color-mix(in srgb,var(--line) 80%,transp
 .photos-toggle{position:absolute;right:24px;bottom:23px;width:38px;height:38px;border:1px solid #ffffff75;border-radius:50%;background:#101c16bf;color:white;cursor:pointer;font-size:.95rem}
 @media(max-width:720px){.photos-toggle{bottom:15px;right:16px}.hero-photos img{object-position:var(--mobile-frame,var(--frame,center))}}
 @media(prefers-reduced-motion:reduce){.hero-photos img{transition:none}}
+
+/* Shared finish for the photo panel and sign-in form. */
+:root{--panel-glow:#42c28b19;--panel-edge:#b8f1d419;--field-edge:#8caa9b70}
+[data-theme=light]{--panel-glow:#0e906514;--panel-edge:#17674c20;--field-edge:#708e8099}
+.shell{box-shadow:0 22px 64px #06130d46}
+.hero h1{font-weight:690;line-height:.99;letter-spacing:-.07em}
+.hero-copy p{margin-top:2px;text-shadow:0 1px 9px #010603bb}
+.panel{background:radial-gradient(ellipse at 92% 8%,var(--panel-glow),transparent 53%),var(--panel)}
+.panel>div{width:min(100%,410px);margin-inline:auto}
+h2{font-size:clamp(1.85rem,3.5vw,2.6rem);font-weight:690;line-height:1.08;letter-spacing:-.056em}
+input:not([type=checkbox]){border-color:var(--field-edge);border-radius:11px;transition:border-color .18s ease}
+input:not([type=checkbox]):focus{border-color:var(--accent)}
+.submit{border-radius:11px;box-shadow:0 7px 20px color-mix(in srgb,var(--primary-end) 17%,transparent)}
+.theme,.photos-toggle{transition:background-color .18s ease,border-color .18s ease}
+.theme:hover,.photos-toggle:hover{border-color:var(--accent);background-color:var(--panel)}
+.photos-toggle:hover{background-color:#13251c}
+@media(min-width:721px){.panel{border-left:1px solid var(--panel-edge)}}
+@media(prefers-reduced-motion:reduce){.theme,.photos-toggle,input:not([type=checkbox]){transition:none}}
 </style>
 </head>
 <body>
