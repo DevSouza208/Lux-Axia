@@ -436,6 +436,16 @@ html[data-theme] body{background:var(--workspace-bg)}
 #pricing-results .pricing-rate .rate-field input{height:31px;font-size:.84rem;background:var(--workspace-surface)}
 #platform-rates .pricing-save-actions{margin-top:14px}
 @media(max-width:1050px){#pricing-workspace{grid-template-columns:1fr}}
+
+.catalog-price-tags{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:3px}
+.catalog-price-tags>[data-platform]{--tag-color:#58b991;display:grid;gap:3px;padding:5px 6px;border-radius:5px;border-bottom:2px solid var(--tag-color);background:var(--field);line-height:1.25}
+.catalog-price-tags>[data-platform=ifood]{--tag-color:#e35961}
+.catalog-price-tags>[data-platform="99food"]{--tag-color:#e8a742}
+.catalog-price-tags>[data-platform=keeta]{--tag-color:#c1cb56}
+.catalog-price-tags>[data-platform]>span{font-size:.68rem}
+.catalog-price-tags>[data-platform]>strong{font-size:.77rem;color:var(--ink)}
+.product-grid[data-view=list] .catalog-price-tags{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,470px)}
+@media(max-width:520px){.product-grid[data-view=list] .catalog-price-tags{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -588,6 +598,7 @@ html[data-theme] body{background:var(--workspace-bg)}
       <div class="recipe-heading">
         <h2 id="recipes-title" tabindex="-1">Produtos</h2>
       </div>
+      <div id="recipes-toolbar" class="product-toolbar"></div>
       <p id="recipes-status" class="notice" role="status"></p>
       <div id="recipe-grid" class="product-grid">
         <button type="button" id="new-recipe" class="add-product"><span aria-hidden="true">+</span><strong>Novo produto</strong></button>
@@ -629,8 +640,14 @@ html[data-theme] body{background:var(--workspace-bg)}
       </form>
     </section>
     <section id="pricing-panel" class="recipe-workspace" aria-labelledby="pricing-title" hidden>
-      <div class="recipe-heading"><h2 id="pricing-title" tabindex="-1">Precificação</h2></div>
+      <div id="pricing-heading" class="recipe-heading"><h2 id="pricing-title" tabindex="-1">Precificação</h2></div>
+      <div id="pricing-toolbar" class="product-toolbar"></div>
       <p id="pricing-status" class="notice" role="status"></p>
+      <div id="pricing-grid" class="product-grid"></div>
+      <div id="pricing-editor-heading" class="product-form-heading" hidden>
+        <button type="button" id="back-pricing" class="text-button"><span aria-hidden="true">←</span> Voltar à precificação</button>
+        <h2 id="pricing-editor-title" tabindex="-1">Editar preços</h2>
+      </div>
       <div id="pricing-workspace" class="recipe-layout" hidden>
         <div class="recipe-fields">
           <div class="field"><label for="pricing-recipe">Produto</label><select id="pricing-recipe"></select></div>
@@ -652,6 +669,7 @@ html[data-theme] body{background:var(--workspace-bg)}
     </section>
     <section id="combos-panel" class="recipe-workspace" aria-labelledby="combos-title" hidden>
       <div id="combos-heading" class="recipe-heading"><h2 id="combos-title" tabindex="-1">Combos</h2></div>
+      <div id="combos-toolbar" class="product-toolbar"></div>
       <p id="combos-status" class="notice" role="status"></p>
       <div id="combo-grid" class="product-grid">
         <button type="button" id="new-combo" class="add-product"><span aria-hidden="true">+</span><strong>Novo combo</strong></button>
@@ -1606,39 +1624,11 @@ function paintRecipeCosts() {
 function showRecipeCards() {
   recipeForm.hidden = true;
   previewRecipePhoto();
-  recipeGrid.hidden = false;
-  const cards = recipeData.recipes.map(recipe => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'product-card recipe-card';
-    const details = document.createElement('span');
-    details.className = 'product-details';
-    const name = document.createElement('strong');
-    name.textContent = recipe.name;
-    const subtitle = document.createElement('span');
-    const cost = recipeCost(recipe, recipeData.catalog);
-    subtitle.textContent = cost ? formatCost(cost.unit) + ' de custo por un.' : 'Custo indisponível';
-    const yieldLabel = document.createElement('span');
-    yieldLabel.className = 'product-category-tag';
-    yieldLabel.textContent = recipe.yieldUnits + ' un. por receita';
-    const identity = document.createElement('span');
-    identity.className = 'recipe-card-identity';
-    if (recipe.photo) {
-      const thumb = document.createElement('img');
-      thumb.alt = '';
-      thumb.loading = 'lazy';
-      thumb.src = recipePhotoPath(recipe.id);
-      thumb.addEventListener('error', () => thumb.remove(), { once: true });
-      identity.append(thumb);
-    }
-    identity.append(name);
-    details.append(identity, subtitle, yieldLabel);
-    card.append(details);
-    card.addEventListener('click', () => openRecipe(recipe));
-    return card;
-  });
-  recipeGrid.replaceChildren(newRecipe, ...cards);
+  recipeListing.setFilters(recipeCompanyId, [['calculated','Custo calculado'],['missing','Custo indisponível']]);
+  recipeListing.show(true);
+  renderRecipeListing();
 }
+
 function openRecipe(recipe) {
   editedRecipe = recipe;
   recipePhotoInput.value = '';
@@ -1650,8 +1640,9 @@ function openRecipe(recipe) {
   get('recipe-form-status').textContent = '';
   recipeLines.replaceChildren();
   for (const line of recipe?.ingredients || [{}]) drawRecipeLine(line);
-  recipeGrid.hidden = true;
+  recipeListing.show(false);
   recipeForm.hidden = false;
+  get('recipes-status').textContent = '';
   paintRecipeCosts();
   get('recipe-form-title').focus();
 }
@@ -1678,7 +1669,7 @@ async function showRecipes() {
   showCompanyPane('recipes-panel');
   get('recipes-title').focus();
   recipeForm.hidden = true;
-  recipeGrid.hidden = false;
+  recipeListing.show(true);
   recipeGrid.replaceChildren(newRecipe);
   newRecipe.disabled = true;
   const status = get('recipes-status');
@@ -1795,6 +1786,10 @@ function paintPricing() {
 }
 async function showPricing() {
   showCompanyPane('pricing-panel');
+  get('pricing-heading').hidden = false;
+  get('pricing-editor-heading').hidden = true;
+  pricingListing.show(true);
+  pricingListing.grid.replaceChildren();
   get('pricing-title').focus();
   get('pricing-workspace').hidden = true;
   const status = get('pricing-status');
@@ -1817,8 +1812,8 @@ async function showPricing() {
   for (const { key, input } of rateControls) input.value = moneyInput(recipeData.rates[key]);
   pricingProfit.value = '';
   get('rates-status').textContent = '';
-  get('pricing-workspace').hidden = false;
-  paintPricing();
+  pricingListing.setFilters(companyId, [['saved','Com preço salvo'],['pending','Sem preço salvo']]);
+  renderPricingListing();
 }
 pricingPicker.addEventListener('change', paintPricing);
 pricingProfit.addEventListener('input', paintPricing);
@@ -1992,7 +1987,8 @@ function openCombo(combo) {
   get('combo-form-status').textContent = '';
   comboLines.replaceChildren();
   for (const item of combo?.items || [{}]) addComboRow(item);
-  comboGrid.hidden = true;
+  comboListing.show(false);
+  get('combos-status').textContent = '';
   get('combos-heading').hidden = true;
   comboForm.hidden = false;
   paintCombo();
@@ -2001,29 +1997,17 @@ function openCombo(combo) {
 function showSavedCombos() {
   comboForm.hidden = true;
   get('combos-heading').hidden = false;
-  comboGrid.hidden = false;
-  const cards = comboCatalog.combos.map(combo => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'product-card recipe-card';
-    const details = document.createElement('span');
-    details.className = 'product-details';
-    const title = document.createElement('strong');
-    title.textContent = combo.name;
-    const subtitle = document.createElement('span');
-    subtitle.textContent = 'Loja · ' + formatSaleCents(combo.prices.store);
-    details.append(title, subtitle);
-    card.append(details);
-    card.addEventListener('click', () => openCombo(combo));
-    return card;
-  });
-  comboGrid.replaceChildren(newCombo, ...cards);
+  const productIds = new Set(comboCatalog.combos.flatMap(combo => combo.items.map(item => item.recipeId)));
+  comboListing.setFilters(comboCatalog.companyId, comboCatalog.recipes.filter(item => productIds.has(item.id)).map(item => [item.id, item.name]));
+  comboListing.show(true);
+  renderComboListing();
 }
+
 async function showCombos() {
   showCompanyPane('combos-panel');
   comboForm.hidden = true;
   get('combos-heading').hidden = false;
-  comboGrid.hidden = false;
+  comboListing.show(true);
   comboGrid.replaceChildren(newCombo);
   get('combos-title').focus();
   newCombo.disabled = true;
@@ -2039,7 +2023,6 @@ async function showCombos() {
     comboRecipeData = recipes;
     showSavedCombos();
     newCombo.disabled = false;
-    status.textContent = '';
   } catch (error) {
     if (!comboPanel.hidden && run === comboGeneration) status.textContent = error.message;
   }
@@ -2211,6 +2194,198 @@ get('cash-clear').addEventListener('click', () => {
   cartForCompany().clear();
   paintCashCart();
   cashPlatform.focus();
+});
+
+const catalogViewButtons = [
+  ['grid', 'Miniaturas', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['list', 'Lista', 'M8 5h12M8 12h12M8 19h12M4 5h.1M4 12h.1M4 19h.1']
+];
+
+function buildCatalog(section, filterLabel, sortOptions, render) {
+  const toolbar = get(section + '-toolbar');
+  const grid = get(section + '-grid');
+  const buildSelect = (label, items) => {
+    const caption = document.createElement('label');
+    caption.textContent = label;
+    const select = document.createElement('select');
+    select.replaceChildren(...items.map(([value, text]) => new Option(text, value)));
+    caption.append(select);
+    toolbar.append(caption);
+    return select;
+  };
+  const filter = buildSelect(filterLabel, [['', 'Todos']]);
+  const sort = buildSelect('Ordenar por', [['az', 'Nome (A–Z)'], ['za', 'Nome (Z–A)'], ...sortOptions]);
+  const viewGroup = document.createElement('div');
+  viewGroup.className = 'product-views';
+  viewGroup.setAttribute('role', 'group');
+  viewGroup.setAttribute('aria-label', 'Visualização');
+  for (const [mode, label, path] of catalogViewButtons) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.view = mode;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="' + path + '"/></svg>';
+    viewGroup.append(button);
+  }
+  toolbar.append(viewGroup);
+  const pref = 'axia-' + section;
+  function setView(view) {
+    grid.dataset.view = view === 'list' ? 'list' : 'grid';
+    for (const button of viewGroup.children) button.setAttribute('aria-pressed', String(button.dataset.view === grid.dataset.view));
+  }
+  setView('grid');
+  try {
+    setView(localStorage.getItem(pref + '-view'));
+    const saved = localStorage.getItem(pref + '-sort');
+    if (Array.from(sort.options).some(item => item.value === saved)) sort.value = saved;
+  } catch {}
+  viewGroup.addEventListener('click', event => {
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    setView(button.dataset.view);
+    try { localStorage.setItem(pref + '-view', grid.dataset.view); } catch {}
+  });
+  filter.addEventListener('change', render);
+  sort.addEventListener('change', () => {
+    try { localStorage.setItem(pref + '-sort', sort.value); } catch {}
+    render();
+  });
+  return {
+    toolbar, grid, filter, sort,
+    setFilters(companyId, options) {
+      const selected = this.companyId === companyId ? filter.value : '';
+      this.companyId = companyId;
+      filter.replaceChildren(new Option('Todos', ''), ...options.map(([value, label]) => new Option(label, value)));
+      if (Array.from(filter.options).some(option => option.value === selected)) filter.value = selected;
+    },
+    show(visible) {
+      toolbar.hidden = grid.hidden = !visible;
+    }
+  };
+}
+
+function sortCatalog(rows, order) {
+  const byName = (a, b) => collator.compare(a.name, b.name);
+  if (order === 'az' || order === 'za') return rows.sort((a, b) => (order === 'za' ? -1 : 1) * byName(a, b));
+  return rows.sort((a, b) => {
+    if (a.amount === null || b.amount === null) return Number(a.amount === null) - Number(b.amount === null) || byName(a, b);
+    const delta = a.amount[0] * b.amount[1] - b.amount[0] * a.amount[1];
+    if (delta === 0n) return byName(a, b);
+    return (delta < 0n ? -1 : 1) * (order === 'high' ? -1 : 1);
+  });
+}
+function catalogCard(name, { photo, combo = false, secondary, amount, tags, open }) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'product-card catalog-card';
+  const media = document.createElement('div');
+  media.className = 'product-media';
+  const path = combo ? 'M3 4h10v10H3zM11 10h10v10H11z' : 'm3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10';
+  media.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55"><path d="' + path + '"/></svg>';
+  if (photo) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.src = photo;
+    image.addEventListener('error', () => image.remove(), { once: true });
+    media.append(image);
+  }
+  const details = document.createElement('span');
+  details.className = 'product-details';
+  const title = document.createElement('strong');
+  title.textContent = name;
+  details.append(title);
+  if (secondary) {
+    const caption = document.createElement('span');
+    caption.className = 'product-category-tag';
+    caption.textContent = secondary;
+    details.append(caption);
+  }
+  if (amount) {
+    const price = document.createElement('span');
+    price.className = 'product-price-value';
+    price.textContent = amount;
+    details.append(price);
+  }
+  if (tags) {
+    const group = document.createElement('span');
+    group.className = 'catalog-price-tags';
+    for (const key of salesPlatforms) {
+      const tag = document.createElement('span');
+      tag.dataset.platform = key;
+      const label = document.createElement('span');
+      label.textContent = platformLabels[key];
+      const value = document.createElement('strong');
+      value.textContent = formatSaleCents(tags[key]);
+      tag.append(label, value);
+      group.append(tag);
+    }
+    details.append(group);
+  }
+  card.append(media, details);
+  card.addEventListener('click', open);
+  return card;
+}
+const recipeListing = buildCatalog('recipes', 'Custo', [['low','Menor custo'],['high','Maior custo']], renderRecipeListing);
+const comboListing = buildCatalog('combos', 'Produto no combo', [['low','Menor preço de loja'],['high','Maior preço de loja']], renderComboListing);
+const pricingListing = buildCatalog('pricing', 'Preços de venda', [['low','Menor preço de loja'],['high','Maior preço de loja']], renderPricingListing);
+function renderRecipeListing() {
+  if (!recipeData) return;
+  const all = recipeData.recipes.map(recipe => ({ ...recipe, amount: recipeCost(recipe, recipeData.catalog)?.unit ?? null }));
+  const filter = recipeListing.filter.value;
+  const rows = sortCatalog(all.filter(row => !filter || (row.amount ? 'calculated' : 'missing') === filter), recipeListing.sort.value);
+  recipeGrid.replaceChildren(newRecipe, ...rows.map(row => catalogCard(row.name, {
+    photo: row.photo && recipePhotoPath(row.id),
+    secondary: row.yieldUnits + ' un. por receita',
+    amount: row.amount ? formatCost(row.amount) + ' de custo por un.' : 'Custo indisponível',
+    open: () => openRecipe(row)
+  })));
+  get('recipes-status').textContent = filter && !rows.length ? 'Nenhum produto neste filtro.' : '';
+}
+function renderComboListing() {
+  if (!comboCatalog) return;
+  const filter = comboListing.filter.value;
+  const rows = sortCatalog(comboCatalog.combos.filter(combo => !filter || combo.items.some(item => item.recipeId === filter))
+    .map(combo => ({ ...combo, amount: [BigInt(combo.prices.store), 1n] })), comboListing.sort.value);
+  comboGrid.replaceChildren(newCombo, ...rows.map(row => catalogCard(row.name, {
+    combo: true, secondary: row.items.reduce((sum, item) => sum + item.units, 0) + ' itens no combo',
+    amount: 'Loja · ' + formatSaleCents(row.prices.store), open: () => openCombo(row)
+  })));
+  get('combos-status').textContent = filter && !rows.length ? 'Nenhum combo com esse produto.' : '';
+}
+function renderPricingListing() {
+  if (!recipeData) return;
+  const filter = pricingListing.filter.value;
+  const rows = sortCatalog(recipeData.recipes.map(recipe => {
+    const saved = savedRecipePrices.get(recipe.id);
+    return { ...recipe, saved, amount: saved ? [BigInt(saved.store), 1n] : null };
+  }).filter(row => !filter || (row.saved ? 'saved' : 'pending') === filter), pricingListing.sort.value);
+  pricingListing.grid.replaceChildren(...rows.map(row => catalogCard(row.name, {
+    photo: row.photo && recipePhotoPath(row.id),
+    secondary: row.saved ? '' : 'Sem preço salvo',
+    tags: row.saved, open: () => openPricingEditor(row.id)
+  })));
+  get('pricing-status').textContent = filter && !rows.length ? 'Nenhum produto neste filtro.' : '';
+}
+function openPricingEditor(recipeId) {
+  pricingListing.show(false);
+  get('pricing-heading').hidden = true;
+  get('pricing-editor-heading').hidden = false;
+  get('pricing-workspace').hidden = false;
+  pricingPicker.value = recipeId;
+  pricingProfit.value = '';
+  get('rates-status').textContent = '';
+  paintPricing();
+  get('pricing-editor-title').focus();
+}
+get('back-pricing').addEventListener('click', () => {
+  get('pricing-workspace').hidden = true;
+  get('pricing-editor-heading').hidden = true;
+  get('pricing-heading').hidden = false;
+  pricingListing.show(true);
+  renderPricingListing();
+  get('pricing-title').focus();
 });
 
 api('session').then(state => {
