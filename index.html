@@ -421,6 +421,21 @@ html[data-theme] body{background:var(--workspace-bg)}
 .recipe-photo-picker:has(img:not([hidden])) span{display:none}
 .recipe-card-identity{display:flex;align-items:center;gap:9px}
 .recipe-card-identity img{width:36px;height:36px;flex:none;object-fit:cover;border-radius:7px}
+
+#pricing-workspace{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+#pricing-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:15px}
+#pricing-results .pricing-rate{--platform-line:#58b991;display:flex;min-width:0;flex-direction:column;align-items:stretch;gap:10px;position:relative;overflow:hidden;margin:0;padding:13px 13px 15px;background:var(--field);border:1px solid var(--line);border-radius:11px}
+#pricing-results .pricing-rate::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--platform-line)}
+#pricing-results [data-platform=ifood]{--platform-line:#e35961}
+#pricing-results [data-platform="99food"]{--platform-line:#e8a742}
+#pricing-results [data-platform=keeta]{--platform-line:#c1cb56}
+#pricing-results .pricing-rate>label{font-weight:700}
+#pricing-results .pricing-rate>output{min-width:0;text-align:left;font-size:clamp(1.16rem,2vw,1.6rem);line-height:1.15;overflow-wrap:anywhere;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+#pricing-results .pricing-card-tax{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;margin-top:auto;color:var(--muted);font-size:.79rem}
+#pricing-results .pricing-rate .rate-field{width:78px;max-width:100%}
+#pricing-results .pricing-rate .rate-field input{height:31px;font-size:.84rem;background:var(--workspace-surface)}
+#platform-rates .pricing-save-actions{margin-top:14px}
+@media(max-width:1050px){#pricing-workspace{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1727,6 +1742,7 @@ recipeForm.addEventListener('submit', async event => {
 const rateControls = Object.entries(platformLabels).map(([key, label]) => {
   const row = document.createElement('div');
   row.className = 'pricing-rate';
+  row.dataset.platform = key;
   const caption = document.createElement('label');
   caption.textContent = label;
   caption.htmlFor = 'rate-' + key;
@@ -1745,7 +1761,12 @@ const rateControls = Object.entries(platformLabels).map(([key, label]) => {
   output.textContent = '—';
   output.setAttribute('aria-label', 'Preço de anúncio na plataforma ' + label);
   wrap.append(input, symbol);
-  row.append(caption, wrap, output);
+  const tax = document.createElement('div');
+  tax.className = 'pricing-card-tax';
+  const taxText = document.createElement('span');
+  taxText.textContent = 'Taxa';
+  tax.append(taxText, wrap);
+  row.append(caption, output, tax);
   get('pricing-results').append(row);
   return { key, input, output };
 });
