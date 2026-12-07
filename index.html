@@ -1271,23 +1271,58 @@ get('auth').addEventListener('submit', async event => {
 });
 
 
-const catalogRequests = new Map();
+const workspaceReads = new Map();
+const workspaceCacheLimit = 12;
+const workspaceCacheTime = 45000;
 
-function catalogSnapshot(route, companyId) {
+function readWorkspaceData(route, companyId) {
   const key = companyId + ':' + route;
-  const cached = catalogRequests.get(key);
-  if (cached && cached.expires > Date.now()) return cached.promise;
-  const entry = { expires: Infinity };
+  const cached = workspaceReads.get(key);
+  workspaceReads.delete(key);
+  if (cached && cached.expires > Date.now()) {
+    workspaceReads.set(key, cached);
+    return cached.promise;
+  }
+  const entry = { route: route.split('?')[0], expires: Infinity };
   entry.promise = api(route).then(data => {
-    if (data.companyId !== companyId && catalogRequests.get(key) === entry) catalogRequests.delete(key);
-    entry.expires = Date.now() + 10000;
+    if (data.companyId !== companyId && workspaceReads.get(key) === entry) workspaceReads.delete(key);
+    entry.expires = Date.now() + workspaceCacheTime;
     return data;
   }).catch(error => {
-    if (catalogRequests.get(key) === entry) catalogRequests.delete(key);
+    if (workspaceReads.get(key) === entry) workspaceReads.delete(key);
     throw error;
   });
-  catalogRequests.set(key, entry);
+  workspaceReads.set(key, entry);
+  if (workspaceReads.size > workspaceCacheLimit) workspaceReads.delete(workspaceReads.keys().next().value);
   return entry.promise;
+}
+
+function invalidateWorkspaceData(route) {
+  const scopes = {
+    products: ['products', 'recipes'],
+    recipes: ['recipes', 'sales-catalog'],
+    'platform-rates': ['recipes'],
+    'recipe-sale-prices': ['sales-catalog'],
+    combos: ['sales-catalog'],
+    'cash-flow': ['cash-flow'],
+    'cash-checkout': ['cash-flow', 'customers'],
+    'cash-payment': ['cash-flow', 'customers'],
+    customers: ['customers'],
+    logout: null,
+    'active-company': null,
+    login: null,
+    register: null
+  };
+  const family = route.split('/')[0];
+  if (!Object.hasOwn(scopes, family)) return;
+  const scope = scopes[family];
+  if (!scope) {
+    workspaceReads.clear();
+    return;
+  }
+  for (const [key, entry] of workspaceReads) {
+    if (scope.includes(entry.route)) workspaceReads.delete(key);
+  }
 }
 
 function setCatalogLoading(grid, status, loading) {
@@ -1305,12 +1340,16 @@ function setCatalogLoading(grid, status, loading) {
 }
 
 async function api(route, options = {}) {
-  if (options.method && options.method !== 'GET') catalogRequests.clear();
-  const response = await fetch('/api/' + route, options);
-  if (options.method && options.method !== 'GET') catalogRequests.clear();
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Não foi possível concluir.');
-  return result;
+  const writing = options.method && options.method !== 'GET';
+  if (writing) invalidateWorkspaceData(route);
+  try {
+    const response = await fetch('/api/' + route, options);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Não foi possível concluir.');
+    return result;
+  } finally {
+    if (writing) invalidateWorkspaceData(route);
+  }
 }
 function send(route, data, keepalive = false) {
   return api(route, {
@@ -1917,7 +1956,7 @@ async function loadProducts() {
   productGrid.replaceChildren(newProduct);
   status.textContent = 'Carregando…';
   try {
-    const result = await api('products');
+    const result = await readWorkspaceData('products', companyId);
     if (generation !== productLoad || productPanel.hidden || result.companyId !== companyId) return;
     catalog = result.products;
     updateCategoryOptions();
@@ -2242,7 +2281,7 @@ async function readRecipeWorkspace(panel, status) {
   const companyId = activeCompany?.id;
   status.textContent = 'Carregando…';
   try {
-    const result = await api('recipes');
+    const result = await readWorkspaceData('recipes', companyId);
     if (run !== recipeLoad || panel.hidden || result.companyId !== activeCompany?.id || result.companyId !== companyId) return false;
     recipeData = result;
     recipeCompanyId = companyId;
@@ -2386,7 +2425,7 @@ async function showPricing() {
   const isCurrent = () => !pricingPanel.hidden && generation === recipeLoad && activeCompany?.id === companyId;
   setCatalogLoading(grid, status, true);
   try {
-    const [recipes, catalog] = await Promise.all([catalogSnapshot('recipes', companyId), catalogSnapshot('sales-catalog', companyId)]);
+    const [recipes, catalog] = await Promise.all([readWorkspaceData('recipes', companyId), readWorkspaceData('sales-catalog', companyId)]);
     if (!isCurrent()) return;
     setCatalogLoading(grid, status, false);
     grid.replaceChildren();
@@ -2617,7 +2656,7 @@ async function showCombos() {
   const isCurrent = () => !comboPanel.hidden && run === comboGeneration && companyId === activeCompany?.id;
   setCatalogLoading(comboGrid, status, true);
   try {
-    const [catalog, recipes] = await Promise.all([catalogSnapshot('sales-catalog', companyId), catalogSnapshot('recipes', companyId)]);
+    const [catalog, recipes] = await Promise.all([readWorkspaceData('sales-catalog', companyId), readWorkspaceData('recipes', companyId)]);
     if (!isCurrent()) return;
     setCatalogLoading(comboGrid, status, false);
     comboGrid.replaceChildren();
@@ -2786,7 +2825,7 @@ async function showCash() {
   status.textContent = 'Carregando…';
   get('cash-workspace').hidden = true;
   try {
-    const result = await api('sales-catalog');
+    const result = await readWorkspaceData('sales-catalog', companyId);
     if (cashPanel.hidden || run !== cashGeneration || companyId !== activeCompany?.id || result.companyId !== companyId) return;
     if (cashCatalog?.companyId !== companyId) {
       cashPlatform.value = 'store';
@@ -2863,7 +2902,7 @@ async function loadCashFlow() {
   status.textContent = 'Carregando…';
   try {
     const query = new URLSearchParams({ year: flowYear.value, month: flowMonth.value, sort: flowSort.value, page: flowPage });
-    const data = await api('cash-flow?' + query);
+    const data = await readWorkspaceData('cash-flow?' + query, companyId);
     if (run !== flowGeneration || flowPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId) return;
     if (flowPage > 1 && !data.movements.length) {
       flowPage--;
@@ -3030,7 +3069,7 @@ async function showCustomer(id) {
   get('customers-back').dataset.customerId = id;
   heading.focus();
   try {
-    const data = await api('customers?id=' + encodeURIComponent(id));
+    const data = await readWorkspaceData('customers?id=' + encodeURIComponent(id), companyId);
     if (customersPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId || generation !== customerViewGeneration) return;
     heading.textContent = data.customer ? customerName(data.customer) : 'Vendas sem cliente';
     contact.textContent = data.customer?.phone || '';
@@ -3072,7 +3111,7 @@ async function refreshCustomers(id) {
   const generation = ++customerViewGeneration;
   customersStatus.textContent = 'Carregando…';
   try {
-    const data = await api('customers');
+    const data = await readWorkspaceData('customers', companyId);
     if (customersPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId || generation !== customerViewGeneration) return;
     customerDirectory = data;
     customersStatus.textContent = '';
@@ -3113,7 +3152,7 @@ async function loadCheckoutCustomers(id = '') {
   checkoutSaveDebt.disabled = true;
   checkoutCustomer.replaceChildren(new Option('Carregando…', ''));
   try {
-    const data = await api('customers');
+    const data = await readWorkspaceData('customers', companyId);
     if (generation !== checkoutCustomerGeneration || !checkout.open || checkoutDeferred.hidden || data.companyId !== companyId || companyId !== activeCompany?.id) return;
     checkoutCustomer.replaceChildren(new Option('Selecione um cliente', ''), ...data.customers.map(customer =>
       new Option(customerName(customer) + ' · ' + customer.phone, customer.id)));
