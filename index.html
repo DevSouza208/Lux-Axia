@@ -139,7 +139,6 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
       <h2 id="title">Bem-vindo de volta.</h2>
       <p class="intro" id="intro">Entre para acessar suas lojas.</p>
       <form id="auth">
-        <div class="field" id="name-field" hidden><label for="display-name">Como podemos chamar você?</label><input id="display-name" name="display_name" type="text" autocomplete="nickname" maxlength="80" pattern=".*\S.*" placeholder="Seu nome ou apelido" disabled></div>
         <div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></div>
         <div class="field" id="password-field"><label for="password">Senha</label><div class="input"><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha" required><button class="text-button show" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Mostrar</button></div></div>
         <div class="field" id="confirm-field" hidden><label for="confirm-password">Confirme sua senha</label><input id="confirm-password" type="password" autocomplete="new-password" placeholder="Repita sua senha" disabled></div>
@@ -168,7 +167,6 @@ theme.addEventListener('click', () => {
 });
 const password = get('password');
 const confirmation = get('confirm-password');
-const displayName = get('display-name');
 const toggle = get('toggle-password');
 function showPassword(show) {
   password.type = show ? 'text' : 'password';
@@ -189,10 +187,9 @@ function setMode(next) {
   get('password-field').hidden = next === 'recover';
   get('options').hidden = next !== 'login';
   const registering = next === 'register';
-  get('name-field').hidden = !registering;
   get('confirm-field').hidden = !registering;
-  displayName.disabled = confirmation.disabled = !registering;
-  displayName.required = confirmation.required = registering;
+  confirmation.disabled = !registering;
+  confirmation.required = registering;
   confirmation.value = '';
   confirmation.setCustomValidity('');
   password.required = next !== 'recover';
@@ -200,7 +197,7 @@ function setMode(next) {
   password.value = '';
   showPassword(false);
   get('notice').textContent = '';
-  (registering ? displayName : get('email')).focus();
+  get('email').focus();
 }
 get('switch-mode').addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
 get('forgot').addEventListener('click', () => setMode('recover'));
