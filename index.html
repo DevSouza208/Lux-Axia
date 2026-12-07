@@ -56,7 +56,7 @@ body{min-height:100dvh;padding:clamp(12px,3dvh,32px) clamp(12px,3vw,32px)}
 :root{--hero-base:#122019;--hero-ink:#f5faf6;--hero-accent:#9fe3bd;--hero-muted:#ceddd3;--primary-start:#91e2bb;--primary-end:#65cea1}
 [data-theme=light]{--primary-start:#0b805c;--primary-end:#07684b}
 body{background:radial-gradient(ellipse at 12% 20%,color-mix(in srgb,var(--brand-accent) 10%,transparent),transparent 55%),var(--page)}
-.shell{border:1px solid #000;background:var(--panel);box-shadow:0 26px 75px #06130d35}
+.shell{border:1px solid #10221a;background:var(--panel);box-shadow:0 26px 75px #06130d35}
 .hero{color:var(--hero-ink);border-bottom-right-radius:64px}
 .wordmark{--brand-accent:var(--hero-accent)}
 .brand-sub{color:var(--hero-muted);opacity:1}
@@ -113,9 +113,9 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
 @media(min-width:721px){.panel{border-left:1px solid var(--panel-edge)}}
 @media(prefers-reduced-motion:reduce){.theme,.photos-toggle,input:not([type=checkbox]){transition:none}}
 @media(min-width:721px){
-  html[data-theme=dark],html[data-theme=dark] body{background:#000}
-  html[data-theme=dark] .shell{border:2px solid #000;box-shadow:none}
-  html[data-theme=dark] .panel{border-left-color:#000}
+  html[data-theme=dark],html[data-theme=dark] body{background:#0e1a15}
+  html[data-theme=dark] .shell{border:1px solid #182a21;box-shadow:none}
+  html[data-theme=dark] .panel{border-left-color:#182a21}
 }
 </style>
 </head>
