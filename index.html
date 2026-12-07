@@ -120,10 +120,33 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
 .hero::after{content:"";position:absolute;inset:0;pointer-events:none;border:2px solid #102018;border-radius:inherit}
 @media(min-width:721px){.hero{border-top-left-radius:24px;border-bottom-left-radius:24px}}
 @media(max-width:720px){.hero{border-radius:0 0 0 54px}}
+.company-shell{width:min(100%,900px);background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.company-top,.company-main{padding:clamp(18px,4vw,38px)}
+.company-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+.company-top .brand-sub{color:var(--muted)}
+.company-top .wordmark{align-items:baseline}
+.company-main h2{margin-bottom:14px}
+.company-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.company-fields input,.company-fields select{min-width:0}
+.company-fields input[type=file],.company-fields select{width:100%;font:inherit;min-height:49px;padding:10px 12px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:11px}
+.company-preview{position:relative;isolation:isolate;min-height:142px;overflow:hidden;display:flex;align-items:flex-end;gap:12px;padding:18px;border-radius:13px;background:linear-gradient(115deg,#14291f,#22765b);color:white;margin:10px 0 15px}
+.company-preview[data-industry=food]{background:linear-gradient(115deg,#2e1d18,#8a4d31)}
+.company-preview[data-industry=clothing]{background:linear-gradient(115deg,#2c2238,#6b4e7e)}
+.company-preview[data-industry=retail]{background:linear-gradient(115deg,#12313b,#23657b)}
+.company-preview[data-industry=services]{background:linear-gradient(115deg,#22332a,#55734b)}
+.company-preview::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent,#000a)}
+.company-banner-image{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.company-avatar{flex:none;width:54px;height:54px;border-radius:12px;display:grid;place-items:center;background:#0c1f18;color:white;font-size:1.1rem;font-weight:750;overflow:hidden}
+.company-avatar img{width:100%;height:100%;object-fit:cover}
+.company-preview h3{overflow-wrap:anywhere;margin:0;font-size:1.18rem}
+.company-preview p{margin:2px 0 0;font-size:.85rem;color:#fff}
+#draft-status:not(:empty){margin-bottom:12px}
+button:disabled{opacity:.65;cursor:wait}
+@media(max-width:720px){.company-shell{min-height:100dvh;border:0;border-radius:0}.company-fields{grid-template-columns:1fr;gap:0}}
 </style>
 </head>
 <body>
-<main class="shell">
+<main class="shell" id="access-shell">
   <header class="hero">
     <div class="hero-photos" aria-hidden="true">
       <img class="is-visible" src="./login-photos/floricultura.webp" alt="" fetchpriority="high" style="--frame:77% center;--mobile-frame:72% center">
@@ -149,6 +172,38 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
       <p class="footer"><span id="footer-copy">Primeira vez por aqui?</span> <button class="text-button" id="switch-mode" type="button">Criar conta</button></p>
     </div>
   </section>
+</main>
+<main id="workspace" class="company-shell" hidden>
+  <header class="company-top">
+    <span class="wordmark"><span class="brand-name">Lux.<strong>Axia</strong></span><span class="brand-sub" lang="el">ἀξία</span></span>
+    <button id="logout" class="text-button" type="button">Sair</button>
+  </header>
+  <div class="company-main">
+    <section id="onboarding" aria-labelledby="company-title">
+      <h2 id="company-title">Crie sua primeira empresa.</h2>
+      <p class="intro">Escolha um nome, um ramo e, se quiser, personalize as imagens.</p>
+      <form id="company-form">
+        <div class="company-fields">
+          <div class="field"><label for="company-name">Nome da empresa</label><input id="company-name" maxlength="80" required placeholder="Ex. Geladinhos da Ana"></div>
+          <div class="field"><label for="industry">Ramo</label><select id="industry" required>
+            <option value="">Escolha um ramo</option><option value="food">Alimentação</option><option value="clothing">Moda e vestuário</option><option value="retail">Comércio e varejo</option><option value="services">Serviços</option><option value="other">Outro</option>
+          </select></div>
+        </div>
+        <div class="company-fields">
+          <div class="field"><label for="company-logo">Logo (opcional)</label><input id="company-logo" type="file" accept="image/jpeg,image/png,image/webp"></div>
+          <div class="field"><label for="company-banner">Banner (opcional)</label><input id="company-banner" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        </div>
+        <section id="draft-preview" class="company-preview" aria-label="Prévia da empresa"></section>
+        <p class="notice" id="draft-status" role="status"></p>
+        <button class="submit" type="submit">Criar empresa</button>
+      </form>
+    </section>
+    <section id="company-home" aria-labelledby="home-title" hidden>
+      <h2 id="home-title">Minha empresa</h2>
+      <div id="home-preview" class="company-preview"></div>
+    </section>
+    <p class="notice" id="workspace-status" role="status"></p>
+  </div>
 </main>
 <script>
 const get = id => document.getElementById(id);
@@ -212,18 +267,214 @@ get('forgot').addEventListener('click', () => setMode('recover'));
 for (const field of [signupPassword, confirmation]) {
   field.addEventListener('input', () => confirmation.setCustomValidity(''));
 }
-get('auth').addEventListener('submit', event => {
+get('auth').addEventListener('submit', async event => {
   event.preventDefault();
+  const notice = get('notice');
+  if (mode === 'recover') {
+    notice.textContent = 'A recuperação de senha por e-mail ainda não está disponível.';
+    return;
+  }
   if (mode === 'register' && confirmation.value !== password.value) {
     confirmation.setCustomValidity('As senhas precisam ser iguais.');
     confirmation.reportValidity();
     return;
   }
-  confirmation.value = '';
-  password.value = '';
-  showPassword(false);
-  get('notice').textContent = 'Esta é uma prévia visual. O acesso à conta ainda está em desenvolvimento.';
+  if (password.value.length < 8 || password.value.length > 128) {
+    notice.textContent = 'Use uma senha de 8 a 128 caracteres.';
+    return;
+  }
+  const controls = [get('submit'), get('switch-mode'), get('forgot')];
+  if (controls[0].disabled) return;
+  controls.forEach(button => { button.disabled = true; });
+  notice.textContent = '';
+  try {
+    await send(mode, { email: get('email').value, password: password.value });
+    confirmation.value = '';
+    password.value = '';
+    showPassword(false);
+    showWorkspace(await api('session'));
+  } catch (error) {
+    notice.textContent = error.message;
+  } finally {
+    controls.forEach(button => { button.disabled = false; });
+  }
 });
+
+async function api(route, options = {}) {
+  const response = await fetch('/api/' + route, options);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Não foi possível concluir.');
+  return result;
+}
+function send(route, data, keepalive = false) {
+  return api(route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data), keepalive
+  });
+}
+
+const companyForm = get('company-form');
+const companyName = get('company-name');
+const industry = get('industry');
+const draftStatus = get('draft-status');
+const workspaceStatus = get('workspace-status');
+let artwork = {};
+let draftTimer;
+let savingDraft = Promise.resolve();
+let savingCompany = false;
+let workspaceEpoch = 0;
+const pendingUploads = new Set();
+
+function companyDraft() {
+  return { name: companyName.value.trim(), industry: industry.value };
+}
+function paintCompany(container, details) {
+  container.dataset.industry = details.industry;
+  const name = details.name || 'Sua empresa';
+  const image = (kind, className) => {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = '/api/' + kind;
+    img.className = className;
+    return img;
+  };
+  const avatar = document.createElement('div');
+  avatar.className = 'company-avatar';
+  avatar.textContent = name.split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('pt-BR');
+  if (details.logo) {
+    const logo = image('logo', 'company-logo-image');
+    logo.addEventListener('load', () => avatar.replaceChildren(logo), { once: true });
+  }
+  const caption = document.createElement('div');
+  const title = document.createElement('h3');
+  title.textContent = name;
+  caption.append(title);
+  if (details.industry) {
+    const label = document.createElement('p');
+    label.textContent = Array.from(industry.options).find(option => option.value === details.industry)?.textContent || '';
+    caption.append(label);
+  }
+  container.replaceChildren(avatar, caption);
+  if (details.banner) container.prepend(image('banner', 'company-banner-image'));
+}
+function paintDraft() {
+  paintCompany(get('draft-preview'), { ...companyDraft(), ...artwork });
+}
+function showWorkspace(state) {
+  workspaceEpoch++;
+  get('access-shell').hidden = state.signedIn;
+  get('workspace').hidden = !state.signedIn;
+  if (!state.signedIn) return;
+  const company = state.company;
+  get('onboarding').hidden = Boolean(company);
+  get('company-home').hidden = !company;
+  workspaceStatus.textContent = '';
+  if (company) {
+    paintCompany(get('home-preview'), company);
+    get('home-title').tabIndex = -1;
+    get('home-title').focus();
+    return;
+  }
+  companyName.value = state.draft?.name || '';
+  industry.value = state.draft?.industry || '';
+  get('company-logo').value = '';
+  get('company-banner').value = '';
+  artwork = { logo: state.draft?.logo, banner: state.draft?.banner };
+  draftStatus.textContent = '';
+  paintDraft();
+  companyName.focus();
+}
+function persistDraft() {
+  clearTimeout(draftTimer);
+  const data = companyDraft();
+  const epoch = workspaceEpoch;
+  savingDraft = savingDraft.catch(() => {}).then(() => {
+    if (epoch !== workspaceEpoch || get('onboarding').hidden || get('workspace').hidden) return;
+    return send('draft', data, true);
+  }).catch(() => {
+    if (epoch === workspaceEpoch) draftStatus.textContent = 'O rascunho não foi salvo. Tente de novo.';
+  });
+  return savingDraft;
+}
+function editDraft() {
+  paintDraft();
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(persistDraft, 250);
+}
+companyName.addEventListener('input', editDraft);
+industry.addEventListener('change', editDraft);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !get('workspace').hidden && !get('onboarding').hidden && !savingCompany) persistDraft();
+});
+for (const kind of ['logo', 'banner']) {
+  const field = get('company-' + kind);
+  field.addEventListener('change', async () => {
+    const file = field.files[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      draftStatus.textContent = 'A imagem pode ter até 3 MB.';
+      field.value = '';
+      return;
+    }
+    const epoch = workspaceEpoch;
+    const upload = api(kind, { method: 'POST', body: file });
+    pendingUploads.add(upload);
+    field.disabled = true;
+    try {
+      await upload;
+      if (epoch !== workspaceEpoch) return;
+      artwork[kind] = true;
+      paintDraft();
+      draftStatus.textContent = 'Imagem salva no rascunho.';
+    } catch (error) {
+      if (epoch === workspaceEpoch) draftStatus.textContent = error.message;
+      field.value = '';
+    } finally {
+      pendingUploads.delete(upload);
+      field.disabled = false;
+    }
+  });
+}
+companyForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (savingCompany) return;
+  if (!companyDraft().name) {
+    draftStatus.textContent = 'Informe o nome da empresa.';
+    return;
+  }
+  savingCompany = true;
+  clearTimeout(draftTimer);
+  const submit = companyForm.querySelector('button[type=submit]');
+  submit.disabled = companyName.disabled = industry.disabled = get('logout').disabled = true;
+  try {
+    await Promise.all([...pendingUploads, savingDraft]);
+    const { company } = await send('company', companyDraft());
+    showWorkspace({ signedIn: true, company });
+  } catch (error) {
+    draftStatus.textContent = error.message;
+  } finally {
+    savingCompany = false;
+    submit.disabled = companyName.disabled = industry.disabled = get('logout').disabled = false;
+  }
+});
+get('logout').addEventListener('click', async () => {
+  const button = get('logout');
+  button.disabled = true;
+  try {
+    if (!get('onboarding').hidden) await persistDraft();
+    await Promise.allSettled(pendingUploads);
+    await send('logout', {});
+    showWorkspace({ signedIn: false });
+    setMode('login');
+  } catch (error) {
+    workspaceStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+api('session').then(state => {
+  if (state.signedIn) showWorkspace(state);
+}).catch(() => {});
 
 const photos = [
   ['floricultura', '77% center', '72% center'],

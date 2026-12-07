@@ -1,0 +1,241 @@
+import { scryptSync } from 'node:crypto';
+
+const sessionCookie = '__Host-axia_session';
+const sessionSeconds = 7 * 24 * 60 * 60;
+const scryptOptions = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+const maxImage = 3 * 1024 * 1024;
+const encoder = new TextEncoder();
+const industries = ['food', 'clothing', 'retail', 'services', 'other'];
+
+function json(data, status = 200, headers = {}) {
+  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+}
+
+function problem(message, status = 400) {
+  return json({ error: message }, status);
+}
+
+function hex(bytes) {
+  return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+}
+
+async function digest(value) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
+}
+
+function derive(password, salt) {
+  return scryptSync(password, salt, 32, scryptOptions).toString('hex');
+}
+
+function sessionHeader(token, maxAge) {
+  return sessionCookie + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + maxAge;
+}
+
+async function authLimit(db, scope) {
+  const now = Math.floor(Date.now() / 1000);
+  const row = await db.prepare(`
+    INSERT INTO auth_limits (scope, attempts, expires_at) VALUES (?, 1, ?)
+    ON CONFLICT(scope) DO UPDATE SET
+      attempts = CASE WHEN expires_at <= ? THEN 1 ELSE attempts + 1 END,
+      expires_at = CASE WHEN expires_at <= ? THEN excluded.expires_at ELSE expires_at END
+    RETURNING attempts
+  `).bind(scope, now + 600, now, now).first();
+  return row.attempts <= 12;
+}
+
+async function bodyOf(request) {
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > 8192) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  try {
+    const result = JSON.parse(await new Blob(chunks).text());
+    return result && typeof result === 'object' && !Array.isArray(result) ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+async function authenticate(request, db, register) {
+  const body = await bodyOf(request);
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = body?.password;
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return problem('Informe um e-mail válido e uma senha de 8 a 128 caracteres.');
+  }
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const scopes = await Promise.all([digest('ip:' + ip), digest('email:' + email)]);
+  for (const scope of scopes) {
+    if (!await authLimit(db, scope)) return problem('Muitas tentativas. Aguarde alguns minutos.', 429);
+  }
+  let user = await db.prepare('SELECT id, password_hash FROM users WHERE email = ?').bind(email).first();
+  if (register && user) return problem('Já existe uma conta com esse e-mail.', 409);
+  const stored = user?.password_hash?.match(/^scrypt\$32768-8-3\$([0-9a-f]{32})\$([0-9a-f]{64})$/);
+  const salt = register ? crypto.getRandomValues(new Uint8Array(16)) :
+    stored ? Uint8Array.from(stored[1].match(/../g), part => Number.parseInt(part, 16)) : new Uint8Array(16);
+  const computed = derive(password, salt);
+  if (register) {
+    user = { id: crypto.randomUUID() };
+    const result = await db.prepare('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING')
+      .bind(user.id, email, 'scrypt$32768-8-3$' + hex(salt) + '$' + computed).run();
+    if (!result.meta.changes) return problem('Já existe uma conta com esse e-mail.', 409);
+  } else {
+    const expected = stored?.[2] || '0'.repeat(64);
+    let difference = 0;
+    for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ computed.charCodeAt(i);
+    if (!stored || difference) return problem('E-mail ou senha incorretos.', 401);
+  }
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const now = Math.floor(Date.now() / 1000);
+  await db.batch([
+    db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await digest(token), user.id, now + sessionSeconds),
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
+    db.prepare('DELETE FROM auth_limits WHERE expires_at <= ?').bind(now)
+  ]);
+  return json({ ok: true }, register ? 201 : 200, { 'Set-Cookie': sessionHeader(token, sessionSeconds) });
+}
+
+function companyView(company) {
+  if (!company) return null;
+  const { name, industry, logo_key, banner_key } = company;
+  return { name, industry, logo: Boolean(logo_key), banner: Boolean(banner_key) };
+}
+
+function imageType(bytes) {
+  if (bytes.length < 16) return null;
+  if ([137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value)) return 'image/png';
+  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg';
+  const marker = (offset, value) => [...value].every((char, i) => bytes[offset + i] === char.charCodeAt(0));
+  if (marker(0, 'RIFF') && marker(8, 'WEBP')) return 'image/webp';
+  return null;
+}
+
+async function uploadImage(request, env, userId, kind) {
+  const reader = request.body?.getReader();
+  if (!reader) return problem('Escolha uma imagem.');
+  const chunks = [];
+  let length = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > maxImage) {
+      await reader.cancel();
+      return problem('A imagem pode ter até 3 MB.', 413);
+    }
+    chunks.push(value);
+  }
+  const blob = new Blob(chunks);
+  const bytes = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const contentType = imageType(bytes);
+  if (!contentType) return problem('Use uma imagem JPG, PNG ou WebP.');
+  const db = env.DB;
+  const column = kind === 'logo' ? 'logo_key' : 'banner_key';
+  const old = await db.prepare('SELECT ' + column + ' AS image FROM company_drafts WHERE user_id = ?').bind(userId).first();
+  const key = 'companies/' + userId + '/' + kind + '/' + crypto.randomUUID();
+  await env.ASSETS.put(key, blob, { httpMetadata: { contentType } });
+  let result;
+  try {
+    result = await db.prepare(`
+      INSERT INTO company_drafts (user_id, ${column})
+      SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM companies WHERE id = ?)
+      ON CONFLICT(user_id) DO UPDATE SET ${column} = excluded.${column}
+    `).bind(userId, key, userId).run();
+  } catch (error) {
+    await env.ASSETS.delete(key);
+    throw error;
+  }
+  if (!result.meta.changes) {
+    await env.ASSETS.delete(key);
+    return problem('A primeira empresa já foi criada.', 409);
+  }
+  if (old?.image) await env.ASSETS.delete(old.image).catch(() => {});
+  return json({ ok: true });
+}
+
+async function handle({ request, env, params }) {
+  const route = (Array.isArray(params.path) ? params.path : [params.path]).join('/');
+  const method = request.method;
+  if (method !== 'GET' && method !== 'POST') return problem('Método inválido.', 405);
+  if (method === 'POST' && request.headers.get('Origin') !== new URL(request.url).origin) {
+    return problem('Origem inválida.', 403);
+  }
+  const db = env.DB;
+  if (method === 'POST' && (route === 'register' || route === 'login')) return authenticate(request, db, route === 'register');
+
+  const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-axia_session=([0-9a-f]{64})(?:;|$)/)?.[1];
+  const tokenHash = token && await digest(token);
+  if (method === 'POST' && route === 'logout') {
+    if (tokenHash) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionHeader('', 0) });
+  }
+  const session = tokenHash && await db.prepare('SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?')
+    .bind(tokenHash, Math.floor(Date.now() / 1000)).first();
+  if (!session) return route === 'session' && method === 'GET' ? json({ signedIn: false }) : problem('Entre novamente.', 401);
+
+  const id = session.user_id;
+  const company = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id LIMIT 1').bind(id).first();
+  if (method === 'GET' && route === 'session') {
+    const draft = company ? null : await db.prepare('SELECT * FROM company_drafts WHERE user_id = ?').bind(id).first();
+    return json({ signedIn: true, company: companyView(company), draft: companyView(draft) });
+  }
+  if (route === 'logo' || route === 'banner') {
+    if (method === 'POST') return company ? problem('A primeira empresa já foi criada.', 409) : uploadImage(request, env, id, route);
+    const artwork = company || await db.prepare('SELECT logo_key, banner_key FROM company_drafts WHERE user_id = ?').bind(id).first();
+    const key = route === 'logo' ? artwork?.logo_key : artwork?.banner_key;
+    const object = key && await env.ASSETS.get(key);
+    if (!object) return problem('Imagem não encontrada.', 404);
+    return new Response(object.body, { headers: {
+      'Content-Type': object.httpMetadata.contentType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'
+    } });
+  }
+  if (method === 'POST' && (route === 'draft' || route === 'company')) {
+    if (company) return route === 'company' ? json({ company: companyView(company) }) : problem('A primeira empresa já foi criada.', 409);
+    const data = await bodyOf(request);
+    const name = typeof data?.name === 'string' ? data.name.trim() : '';
+    const industry = data?.industry === '' || industries.includes(data?.industry) ? data.industry : null;
+    if (!data || name.length > 80 || industry === null || (route === 'company' && (!name || !industry))) {
+      return problem('Informe o nome e o ramo da empresa.');
+    }
+    if (route === 'draft') {
+      await db.prepare(`
+        INSERT INTO company_drafts (user_id, name, industry)
+        SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM companies WHERE id = ?)
+        ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, industry = excluded.industry
+      `).bind(id, name, industry, id).run();
+      return json({ ok: true });
+    }
+    await db.batch([
+      db.prepare(`
+        INSERT INTO companies (id, owner_id, name, industry, logo_key, banner_key)
+        SELECT ?, ?, ?, ?, draft.logo_key, draft.banner_key
+        FROM (SELECT 1) LEFT JOIN company_drafts AS draft ON draft.user_id = ?
+        ON CONFLICT(id) DO NOTHING
+      `).bind(id, id, name, industry, id),
+      db.prepare('DELETE FROM company_drafts WHERE user_id = ?').bind(id)
+    ]);
+    return json({ company: companyView(await db.prepare('SELECT * FROM companies WHERE id = ? AND owner_id = ?').bind(id, id).first()) }, 201);
+  }
+  return problem('Página não encontrada.', 404);
+}
+
+export async function onRequest(context) {
+  try {
+    return await handle(context);
+  } catch (error) {
+    console.error('Axia endpoint failed', error instanceof Error ? error.message : 'unknown error');
+    return problem('Não foi possível concluir. Tente de novo.', 500);
+  }
+}
