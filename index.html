@@ -112,6 +112,11 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
 .photos-toggle:hover{background-color:#13251c}
 @media(min-width:721px){.panel{border-left:1px solid var(--panel-edge)}}
 @media(prefers-reduced-motion:reduce){.theme,.photos-toggle,input:not([type=checkbox]){transition:none}}
+@media(min-width:721px){
+  html[data-theme=dark],html[data-theme=dark] body{background:#000}
+  html[data-theme=dark] .shell{border:2px solid #000;box-shadow:none}
+  html[data-theme=dark] .panel{border-left-color:#000}
+}
 </style>
 </head>
 <body>
