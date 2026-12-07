@@ -460,6 +460,24 @@ html[data-theme] body{background:var(--workspace-bg)}
   #pricing-grid[data-view=list] .product-details{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr);gap:12px}
   #pricing-grid[data-view=list] .catalog-price-tags{grid-column:2;grid-row:1;justify-self:end;width:min(100%,470px);margin-top:0}
 }
+
+/* Compact cards in the catalog grids. */
+.product-grid[data-view=grid]:not(.cash-items){gap:12px}
+.product-grid[data-view=grid]:not(.cash-items) .product-details{gap:5px;padding:10px}
+.product-grid[data-view=grid]:not(.cash-items) .product-details>strong,
+.product-grid[data-view=grid]:not(.cash-items) .add-product>strong{font-size:.875rem;line-height:1.3}
+.product-grid[data-view=grid]:not(.cash-items) .product-details>span{font-size:.75rem;line-height:1.35}
+.product-grid[data-view=grid]:not(.cash-items) .add-product{min-height:144px;padding:10px;text-align:center}
+.product-grid[data-view=grid]:not(.cash-items) .add-product>span{width:32px;height:32px;font-size:1.35rem}
+.product-grid[data-view=grid] .catalog-price-tags>[data-platform]{padding:4px;gap:2px}
+.product-grid[data-view=grid] .catalog-price-tags>[data-platform]>strong{font-size:.72rem}
+@media(min-width:721px){
+  .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+}
+@media(min-width:1100px){
+  .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(6,minmax(0,1fr))}
+  .sidebar-collapsed .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(7,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
