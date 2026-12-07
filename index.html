@@ -512,6 +512,23 @@ html[data-theme] body{background:var(--workspace-bg)}
 #checkout-form fieldset{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
 #checkout-form fieldset label{display:inline-flex;align-items:center;gap:5px;margin-inline-end:12px}
 #checkout-form input[type=radio]{width:auto;min-height:0;accent-color:var(--accent)}
+
+.palette-fields{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.palette-fields legend{padding-inline:6px;font-size:.9rem;font-weight:700}
+.palette-options,.palette-previews{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.palette-options label{display:grid;gap:4px;font-size:.8rem}
+.palette-options input[type=color]{width:100%;height:38px;padding:4px;cursor:pointer}
+.palette-previews{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));margin-top:12px}
+.palette-preview{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);min-height:76px;border:1px solid var(--preview-edge);border-radius:8px;overflow:hidden;background:var(--preview-bg);color:var(--preview-text);font-size:.72rem}
+.palette-sidebar,.palette-card{display:grid;align-content:start;gap:6px;padding:8px;background:var(--preview-surface)}
+.palette-sidebar span{color:var(--preview-muted)}
+.palette-sidebar strong{padding:3px;background:var(--preview-field);color:var(--preview-accent);border-radius:4px}
+.palette-card{margin:7px;padding:5px;border:1px solid var(--preview-edge);border-radius:5px}
+.palette-card span{justify-self:start;padding:3px 6px;border-radius:4px;background:var(--preview-primary);color:var(--preview-on)}
+#workspace[data-company-palette]{--workspace-bg:var(--palette-dark-bg);--workspace-surface:var(--palette-dark-surface);--workspace-field:var(--palette-dark-field);--workspace-edge:var(--palette-dark-edge);--workspace-text:var(--palette-dark-text);--workspace-muted:var(--palette-dark-muted);--workspace-logo:var(--palette-dark-accent);--accent:var(--workspace-logo);--company-button:var(--palette-primary);--company-on-button:var(--palette-on)}
+[data-theme=light] #workspace[data-company-palette]{--workspace-bg:var(--palette-light-bg);--workspace-surface:var(--palette-light-surface);--workspace-field:var(--palette-light-field);--workspace-edge:var(--palette-light-edge);--workspace-text:var(--palette-light-text);--workspace-muted:var(--palette-light-muted);--workspace-logo:var(--palette-light-accent);}
+#workspace[data-company-palette] .submit{background:var(--company-button);color:var(--company-on-button);box-shadow:none}
+#workspace[data-company-palette] #company-menu-toggle{color:var(--workspace-text)}
 </style>
 </head>
 <body>
@@ -588,6 +605,18 @@ html[data-theme] body{background:var(--workspace-bg)}
           <div class="field"><label for="company-logo">Logo (opcional)</label><input id="company-logo" type="file" accept="image/jpeg,image/png,image/webp"></div>
           <div class="field"><label for="company-banner">Banner (opcional)</label><input id="company-banner" type="file" accept="image/jpeg,image/png,image/webp"></div>
         </div>
+<fieldset class="palette-fields" id="draft-palette">
+  <legend>Cores da empresa</legend>
+  <div class="palette-options">
+    <label>Principal <input type="color" name="primary" value="#087f5b"></label>
+    <label>Escura <input type="color" name="dark" value="#191b1d"></label>
+    <label>Clara <input type="color" name="light" value="#f3f3f1"></label>
+  </div>
+  <div class="palette-previews">
+    <div class="palette-preview" data-mode="dark" aria-label="Prévia do tema escuro"><div class="palette-sidebar"><span>Escuro</span><strong>Início</strong></div><div class="palette-card"><strong>Produto</strong><span>Salvar</span></div></div>
+    <div class="palette-preview" data-mode="light" aria-label="Prévia do tema claro"><div class="palette-sidebar"><span>Claro</span><strong>Início</strong></div><div class="palette-card"><strong>Produto</strong><span>Salvar</span></div></div>
+  </div>
+</fieldset>
         <section id="draft-preview" class="company-preview" aria-label="Prévia da empresa"></section>
         <p class="notice" id="draft-status" role="status"></p>
         <button class="submit" type="submit">Criar empresa</button>
@@ -609,6 +638,18 @@ html[data-theme] body{background:var(--workspace-bg)}
           <div class="field"><label for="settings-name">Nome da empresa</label><input id="settings-name" maxlength="80" required></div>
           <div class="field"><label for="settings-industry">Ramo</label><select id="settings-industry" required></select></div>
         </div>
+<fieldset class="palette-fields" id="settings-palette">
+  <legend>Cores da empresa</legend>
+  <div class="palette-options">
+    <label>Principal <input type="color" name="primary" value="#087f5b"></label>
+    <label>Escura <input type="color" name="dark" value="#191b1d"></label>
+    <label>Clara <input type="color" name="light" value="#f3f3f1"></label>
+  </div>
+  <div class="palette-previews">
+    <div class="palette-preview" data-mode="dark" aria-label="Prévia do tema escuro"><div class="palette-sidebar"><span>Escuro</span><strong>Início</strong></div><div class="palette-card"><strong>Produto</strong><span>Salvar</span></div></div>
+    <div class="palette-preview" data-mode="light" aria-label="Prévia do tema claro"><div class="palette-sidebar"><span>Claro</span><strong>Início</strong></div><div class="palette-card"><strong>Produto</strong><span>Salvar</span></div></div>
+  </div>
+</fieldset>
         <p id="settings-status" class="notice" role="status"></p>
         <button type="submit" class="submit">Salvar alterações</button>
       </form>
@@ -1065,8 +1106,92 @@ let savingCompany = false;
 let workspaceEpoch = 0;
 const pendingUploads = new Set();
 
+
+const defaultCompanyPalette = { primary: '#087f5b', dark: '#191b1d', light: '#f3f3f1' };
+
+function mixPaletteColor(from, to, ratio) {
+  const a = from.slice(1).match(/../g);
+  const b = to.slice(1).match(/../g);
+  return '#' + a.map((part, i) => Math.round(parseInt(part, 16) * (1 - ratio) + parseInt(b[i], 16) * ratio)
+    .toString(16).padStart(2, '0')).join('');
+}
+
+function paletteLuminance(hex) {
+  return hex.slice(1).match(/../g).reduce((sum, part, i) => {
+    const channel = parseInt(part, 16) / 255;
+    const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return sum + linear * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+}
+
+function paletteContrast(a, b) {
+  const x = paletteLuminance(a);
+  const y = paletteLuminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function paletteText(background) {
+  return paletteLuminance(background) > 0.179 ? '#000000' : '#ffffff';
+}
+
+function readablePaletteColor(color, background) {
+  const toward = paletteText(background);
+  for (let step = 0; step < 20; step++) {
+    const candidate = mixPaletteColor(color, toward, step / 20);
+    if (paletteContrast(candidate, background) >= 4.5) return candidate;
+  }
+  return toward;
+}
+
+function paletteTheme(palette, mode) {
+  const anchor = mode === 'dark' ? '#000000' : '#ffffff';
+  let bg = palette[mode];
+  for (let step = 0; step < 20 && paletteText(bg) === anchor; step++) bg = mixPaletteColor(bg, anchor, 0.15);
+  const text = paletteText(bg);
+  let surface = mixPaletteColor(bg, '#ffffff', mode === 'dark' ? 0.045 : 0.65);
+  let field = mixPaletteColor(bg, text, 0.08);
+  if (paletteContrast(text, surface) < 4.5) surface = mixPaletteColor(bg, anchor, 0.12);
+  if (paletteContrast(text, field) < 4.5) field = mixPaletteColor(bg, anchor, 0.18);
+  return { bg, surface, field, text, edge: mixPaletteColor(field, text, 0.2),
+    muted: readablePaletteColor(mixPaletteColor(field, text, 0.72), field),
+    accent: readablePaletteColor(palette.primary, field), primary: palette.primary, on: paletteText(palette.primary) };
+}
+
+function readPalette(prefix) {
+  return Object.fromEntries([...get(prefix + '-palette').querySelectorAll('input')].map(input => [input.name, input.value]));
+}
+
+function setPaletteControls(prefix, palette) {
+  for (const input of get(prefix + '-palette').querySelectorAll('input')) {
+    input.value = palette?.[input.name] || defaultCompanyPalette[input.name];
+  }
+  previewPalette(prefix);
+}
+
+function previewPalette(prefix) {
+  const palette = readPalette(prefix);
+  for (const preview of get(prefix + '-palette').querySelectorAll('.palette-preview')) {
+    for (const [key, color] of Object.entries(paletteTheme(palette, preview.dataset.mode))) {
+      preview.style.setProperty('--preview-' + key, color);
+    }
+  }
+}
+
+function applyCompanyPalette(palette) {
+  const workspace = get('workspace');
+  workspace.toggleAttribute('data-company-palette', Boolean(palette));
+  if (!palette) return;
+  for (const mode of ['dark', 'light']) {
+    for (const [key, color] of Object.entries(paletteTheme(palette, mode))) {
+      workspace.style.setProperty('--palette-' + mode + '-' + key, color);
+    }
+  }
+  workspace.style.setProperty('--palette-primary', palette.primary);
+  workspace.style.setProperty('--palette-on', paletteText(palette.primary));
+}
+
 function companyDraft() {
-  return { name: companyName.value.trim(), industry: industry.value };
+  return { name: companyName.value.trim(), industry: industry.value, palette: readPalette('draft') };
 }
 function paintCompany(container, details) {
   container.dataset.industry = details.industry;
@@ -1104,7 +1229,7 @@ function showWorkspace(state) {
   workspaceEpoch++;
   get('access-shell').hidden = state.signedIn;
   get('workspace').hidden = !state.signedIn;
-  if (!state.signedIn) return;
+  if (!state.signedIn) { applyCompanyPalette(null); return; }
   const company = state.company;
   get('workspace').classList.toggle('company-empty', Boolean(company));
   get('onboarding').hidden = Boolean(company);
@@ -1118,6 +1243,7 @@ function showWorkspace(state) {
     showCompanySection(get('company-navigation').firstElementChild);
     return;
   }
+  setPaletteControls('draft', state.draft?.palette);
   companyName.value = state.draft?.name || '';
   industry.value = state.draft?.industry || '';
   get('company-logo').value = '';
@@ -1146,6 +1272,8 @@ function editDraft() {
 }
 companyName.addEventListener('input', editDraft);
 industry.addEventListener('change', editDraft);
+get('draft-palette').addEventListener('input', () => { previewPalette('draft'); editDraft(); });
+get('settings-palette').addEventListener('input', () => previewPalette('settings'));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !get('workspace').hidden && !get('onboarding').hidden && !savingCompany) persistDraft();
 });
@@ -1280,6 +1408,7 @@ const companyPicker = get('company-picker');
 let activeCompany = null;
 function updateCompanyPicker(company) {
   activeCompany = company;
+  applyCompanyPalette(company?.palette);
   companyPicker.hidden = !company;
   companyPicker.open = false;
   get('sidebar-company-name').textContent = company?.name || '';
@@ -1356,6 +1485,7 @@ get('company-settings').addEventListener('click', () => {
   showCompanyPane('company-settings-panel');
   get('settings-name').value = activeCompany.name;
   get('settings-industry').value = activeCompany.industry;
+  setPaletteControls('settings', activeCompany.palette);
   get('settings-status').textContent = '';
   get('settings-title').focus();
 });
@@ -1368,7 +1498,7 @@ get('company-settings-form').addEventListener('submit', async event => {
   status.textContent = '';
   try {
     const result = await send('company-settings', {
-      companyId: activeCompany.id, name: get('settings-name').value, industry: get('settings-industry').value
+      companyId: activeCompany.id, name: get('settings-name').value, industry: get('settings-industry').value, palette: readPalette('settings')
     });
     if (activeCompany?.id === result.company.id) updateCompanyPicker(result.company);
     status.textContent = 'Alterações salvas.';
