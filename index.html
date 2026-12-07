@@ -80,7 +80,14 @@ input:not([type=checkbox]){border-color:color-mix(in srgb,var(--line) 80%,transp
 .hero{background:var(--hero-base)}
 .hero-photos,.hero::before{position:absolute;inset:0;pointer-events:none}
 .hero-photos{z-index:-2}
-.hero::before{content:"";z-index:-1;background:linear-gradient(90deg,#101c16ab,#101c1612 90%),linear-gradient(0deg,#101c16 0%,#101c16ac 32%,#101c1626 68%,#101c16a6)}
+.hero::before{
+  content:"";
+  z-index:-1;
+  background:
+    linear-gradient(to top,#040806f5 0%,#062318e6 17%,#08754d70 37%,#08754d00 62%),
+    linear-gradient(125deg,#050906e6 0%,#0a49338c 16%,#08754d00 38%),
+    radial-gradient(ellipse at 63% 43%,transparent 36%,#08754d1c 60%,#030705bf 100%);
+}
 .hero-photos img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:var(--frame,center);opacity:0;transition:opacity .85s ease}
 .hero-photos img.is-visible{opacity:1}
 .hero-copy{padding-right:40px}
