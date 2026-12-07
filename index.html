@@ -296,7 +296,6 @@ html[data-theme] body{background:var(--workspace-bg)}
     </div>
     <nav id="company-navigation" class="company-navigation" aria-label="Área da empresa" hidden>
       <button type="button" data-section="0" aria-current="page" title="Início" aria-label="Início"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span class="sidebar-label">Início</span></button>
-      <button type="button" data-section="1" title="Empresas" aria-label="Empresas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V7l8-4 8 4v14M2 21h20M9 21v-5h6v5M9 9h1m4 0h1M9 12h1m4 0h1"/></svg><span class="sidebar-label">Empresas</span></button>
       <button type="button" data-section="2" title="Produtos" aria-label="Produtos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10m-4-16 9 4"/></svg><span class="sidebar-label">Produtos</span></button>
       <button type="button" data-section="3" title="Plataformas" aria-label="Plataformas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 1 4 4h-3m-1-2a4 4 0 1 1-4-4h3m-3 3h8"/></svg><span class="sidebar-label">Plataformas</span></button>
       <button type="button" data-section="4" title="Simulador" aria-label="Simulador"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span class="sidebar-label">Simulador</span></button>
@@ -640,7 +639,6 @@ function setCompanyMenu(open) {
   companyMenuToggle.setAttribute('aria-expanded', String(open));
 }
 function showCompanySection(button) {
-  if (button.dataset.section === '1') return showCompanyList();
   showCompanyPane('company-home');
   for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
   button.setAttribute('aria-current', 'page');
@@ -695,9 +693,7 @@ function closePicker() {
 async function showCompanyList() {
   closePicker();
   setCompanyMenu(false);
-  const button = companyNavigation.querySelector('[data-section="1"]');
   for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
-  button.setAttribute('aria-current','page');
   showCompanyPane('company-list-panel');
   get('company-list-title').focus();
   const list = get('company-list');
