@@ -276,8 +276,8 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-form{width:min(100%,555px);background:var(--workspace-surface);border:1px solid var(--line);border-radius:13px;padding:clamp(16px,3vw,24px)}
 .product-form h3{margin:0 0 18px}
 .product-form .product-actions{justify-content:flex-end;margin-top:15px}
-.product-weight{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
-.product-weight select{padding-inline:10px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit}
+.product-quantity{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.product-quantity select{padding-inline:10px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit}
 #product-photo{padding:9px;height:auto;min-height:49px}
 @media(max-width:720px){.company-empty .company-main:has(.products-panel:not([hidden])){padding-top:72px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-details{padding:10px}}
 
@@ -475,7 +475,7 @@ html[data-theme] body{background:var(--workspace-bg)}
             <div class="field"><label for="product-category">Categoria (opcional)</label><input id="product-category" list="product-categories" maxlength="60" placeholder="Ex. Geladinhos"><datalist id="product-categories"></datalist></div>
             <div class="company-fields">
               <div class="field"><label for="product-price">Preço</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
-              <div class="field"><label for="product-weight">Peso</label><div class="product-weight"><input id="product-weight" inputmode="decimal" placeholder="120" maxlength="12" required><select id="product-unit" aria-label="Unidade de peso"><option value="g">g</option><option value="kg">kg</option></select></div></div>
+              <div class="field"><label for="product-quantity">Quantidade</label><div class="product-quantity"><input id="product-quantity" inputmode="decimal" placeholder="1" maxlength="12" required><select id="product-unit" aria-label="Unidade de medida"><option value="un">un.</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option></select></div></div>
             </div>
             <p id="product-form-status" class="notice" role="status"></p>
             <div class="product-actions"><button type="submit" class="submit">Salvar produto</button></div>
@@ -944,8 +944,11 @@ function decimalInteger(value, places) {
   if (!match || (match[2]?.length || 0) > places) return NaN;
   return Number(match[1]) * 10 ** places + Number((match[2] || '').padEnd(places, '0'));
 }
-function productWeight(value) {
-  return value >= 1000 ? grams.format(value / 1000) + ' kg' : grams.format(value) + ' g';
+function quantityDecimals(unit) {
+  return unit === 'kg' || unit === 'L' ? 3 : 0;
+}
+function formatProductQuantity(base, unit) {
+  return grams.format(base / 10 ** quantityDecimals(unit)) + ' ' + (unit === 'un' ? 'un.' : unit);
 }
 function productCard(product) {
   const card = document.createElement('button');
@@ -968,7 +971,7 @@ function productCard(product) {
   title.textContent = product.name;
   const price = document.createElement('span');
   price.className = 'product-price-value';
-  price.textContent = prices.format(product.priceCents / 100) + ' por ' + productWeight(product.weightGrams);
+  price.textContent = prices.format(product.priceCents / 100) + ' por ' + formatProductQuantity(product.quantityBase, product.unit);
   details.append(title);
   if (product.category) {
     const category = document.createElement('span');
@@ -1076,9 +1079,9 @@ function openProductForm(product) {
   get('product-name').value = product?.name || '';
   get('product-category').value = product?.category || '';
   get('product-price').value = product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '';
-  const inKg = product?.weightGrams >= 1000;
-  get('product-unit').value = inKg ? 'kg' : 'g';
-  get('product-weight').value = product ? String(inKg ? product.weightGrams / 1000 : product.weightGrams).replace('.', ',') : '';
+  const unit = product?.unit || 'un';
+  get('product-unit').value = unit;
+  get('product-quantity').value = product ? String(product.quantityBase / 10 ** quantityDecimals(unit)).replace('.', ',') : '';
   productPhoto.value = '';
   get('product-form-status').textContent = '';
   productGrid.hidden = productToolbar.hidden = true;
@@ -1128,11 +1131,12 @@ productForm.addEventListener('submit', async event => {
   const name = get('product-name').value.trim();
   const category = get('product-category').value;
   const priceCents = decimalInteger(get('product-price').value, 2);
-  const weightGrams = decimalInteger(get('product-weight').value, get('product-unit').value === 'kg' ? 3 : 0);
+  const unit = get('product-unit').value;
+  const quantityBase = decimalInteger(get('product-quantity').value, quantityDecimals(unit));
   const photo = productPhoto.files[0];
   if (!name || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
-      !Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 999999999) {
-    status.textContent = 'Informe um nome, um preço e um peso válidos. Use gramas inteiras ou até três casas decimais em kg.';
+      !Number.isSafeInteger(quantityBase) || quantityBase < 1 || quantityBase > 999999999) {
+    status.textContent = 'Informe um nome, um preço e uma quantidade válidos. Use até três casas decimais em kg ou L, e números inteiros nas demais unidades.';
     return;
   }
   if (photo && (photo.size > 3 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(photo.type))) {
@@ -1146,7 +1150,7 @@ productForm.addEventListener('submit', async event => {
   status.textContent = 'Salvando…';
   let saved;
   try {
-    const result = await send('products', { id: editingProduct?.id, companyId, name, category, priceCents, weightGrams });
+    const result = await send('products', { id: editingProduct?.id, companyId, name, category, priceCents, quantityBase, unit });
     saved = result.product;
     editingProduct = saved;
     if (photo) {

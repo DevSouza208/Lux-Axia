@@ -166,8 +166,16 @@ async function uploadImage(request, env, userId, kind) {
 }
 
 
+const productUnits = new Set(['g', 'kg', 'ml', 'L', 'un']);
+
 function productView(row) {
-  return { id: row.id, name: row.name, priceCents: row.price_cents, weightGrams: row.weight_grams, category: row.category, photo: Boolean(row.photo_key) };
+  const unit = row.quantity_unit ?? (row.weight_grams >= 1000 ? 'kg' : 'g');
+  const quantityBase = row.weight_grams;
+  return {
+    id: row.id, name: row.name, priceCents: row.price_cents,
+    quantityBase, unit, category: row.category, photo: Boolean(row.photo_key),
+    ...(['g', 'kg'].includes(unit) ? { weightGrams: quantityBase } : {})
+  };
 }
 
 async function readProductPhoto(request) {
@@ -203,21 +211,23 @@ async function handleProducts({ request, env }, route, company) {
     const data = await bodyOf(request);
     if (data?.companyId !== company.id) return problem('A empresa ativa mudou. Abra Produtos de novo.', 409);
     const name = typeof data.name === 'string' ? data.name.trim() : '';
-    const { id, priceCents, weightGrams } = data;
+    const { id, priceCents } = data;
+    const unit = data.unit === undefined ? 'g' : data.unit;
+    const quantityBase = data.quantityBase ?? data.weightGrams;
     const category = typeof data.category === 'string' ? data.category.trim().replace(/\s+/gu, ' ').normalize('NFC') : null;
     if (data.category !== undefined && (category === null || category.length > 60)) return problem('Use uma categoria com até 60 caracteres.');
     if (!name || name.length > 100 || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
-        !Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 999999999) {
-      return problem('Informe um nome, um preço e um peso válidos.');
+        !productUnits.has(unit) || !Number.isSafeInteger(quantityBase) || quantityBase < 1 || quantityBase > 999999999) {
+      return problem('Informe um nome, um preço e uma quantidade válidos.');
     }
     if (id !== undefined && (typeof id !== 'string' || id.length > 64)) return problem('Produto inválido.');
     if (id !== undefined) {
-      const result = await db.prepare('UPDATE products SET name = ?, price_cents = ?, weight_grams = ?, category = coalesce(?, category) WHERE id = ? AND company_id = ? RETURNING *')
-        .bind(name, priceCents, weightGrams, category, id, company.id).first();
+      const result = await db.prepare(`UPDATE products SET name = ?, price_cents = ?, weight_grams = ?, quantity_unit = ?, category = coalesce(?, category) WHERE id = ? AND company_id = ? AND (? OR quantity_unit IS NULL OR quantity_unit IN ('g', 'kg')) RETURNING *`)
+        .bind(name, priceCents, quantityBase, unit, category, id, company.id, data.unit !== undefined ? 1 : 0).first();
       return result ? json({ product: productView(result) }) : problem('Produto não encontrado.', 404);
     }
-    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams, category) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
-      .bind(crypto.randomUUID(), company.id, name, priceCents, weightGrams, category ?? '').first();
+    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams, quantity_unit, category) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .bind(crypto.randomUUID(), company.id, name, priceCents, quantityBase, unit, category ?? '').first();
     return json({ product: productView(result) }, 201);
   }
 
