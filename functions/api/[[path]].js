@@ -107,10 +107,19 @@ async function authenticate(request, db, register) {
   return json({ ok: true }, register ? 201 : 200, { 'Set-Cookie': sessionHeader(token, sessionSeconds) });
 }
 
+function validCompanyPalette(palette) {
+  return palette && ['primary', 'dark', 'light'].every(key =>
+    typeof palette[key] === 'string' && /^#[0-9a-f]{6}$/i.test(palette[key]));
+}
+
+function encodeCompanyPalette(palette) {
+  return JSON.stringify({ primary: palette.primary, dark: palette.dark, light: palette.light });
+}
+
 function companyView(company) {
   if (!company) return null;
   const { id, name, industry, logo_key, banner_key } = company;
-  return { ...(id ? { id } : {}), name, industry, logo: Boolean(logo_key), banner: Boolean(banner_key) };
+  return { ...(id ? { id } : {}), name, industry, palette: company.palette ? JSON.parse(company.palette) : null, logo: Boolean(logo_key), banner: Boolean(banner_key) };
 }
 
 function imageType(bytes) {
@@ -562,9 +571,11 @@ async function handle({ request, env, params }) {
     if (!company || company.id !== data?.companyId) return problem('A empresa ativa mudou. Abra as configurações de novo.', 409);
     const name = typeof data.name === 'string' ? data.name.trim() : '';
     if (!name || name.length > 80 || !industries.includes(data.industry)) return problem('Informe o nome e o ramo da empresa.');
-    await db.prepare('UPDATE companies SET name = ?, industry = ? WHERE id = ? AND owner_id = ?')
-      .bind(name, data.industry, company.id, id).run();
-    return json({ company: companyView({ ...company, name, industry: data.industry }) });
+    if (data.palette !== undefined && !validCompanyPalette(data.palette)) return problem('Escolha três cores válidas.');
+    const palette = data.palette ? encodeCompanyPalette(data.palette) : company.palette;
+    await db.prepare('UPDATE companies SET name = ?, industry = ?, palette = ? WHERE id = ? AND owner_id = ?')
+      .bind(name, data.industry, palette, company.id, id).run();
+    return json({ company: companyView({ ...company, name, industry: data.industry, palette }) });
   }
   if (method === 'GET' && route === 'session') {
     const draft = company ? null : await db.prepare('SELECT * FROM company_drafts WHERE user_id = ?').bind(id).first();
@@ -588,21 +599,23 @@ async function handle({ request, env, params }) {
     if (!data || name.length > 80 || industry === null || (route === 'company' && (!name || !industry))) {
       return problem('Informe o nome e o ramo da empresa.');
     }
+    if (data.palette !== undefined && !validCompanyPalette(data.palette)) return problem('Escolha três cores válidas.');
+    const palette = data.palette ? encodeCompanyPalette(data.palette) : null;
     if (route === 'draft') {
       await db.prepare(`
-        INSERT INTO company_drafts (user_id, name, industry)
-        SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM companies WHERE id = ?)
-        ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, industry = excluded.industry
-      `).bind(id, name, industry, id).run();
+        INSERT INTO company_drafts (user_id, name, industry, palette)
+        SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM companies WHERE id = ?)
+        ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, industry = excluded.industry, palette = COALESCE(excluded.palette, company_drafts.palette)
+      `).bind(id, name, industry, palette, id).run();
       return json({ ok: true });
     }
     await db.batch([
       db.prepare(`
-        INSERT INTO companies (id, owner_id, name, industry, logo_key, banner_key)
-        SELECT ?, ?, ?, ?, draft.logo_key, draft.banner_key
+        INSERT INTO companies (id, owner_id, name, industry, logo_key, banner_key, palette)
+        SELECT ?, ?, ?, ?, draft.logo_key, draft.banner_key, COALESCE(?, draft.palette)
         FROM (SELECT 1) LEFT JOIN company_drafts AS draft ON draft.user_id = ?
         ON CONFLICT(id) DO NOTHING
-      `).bind(id, id, name, industry, id),
+      `).bind(id, id, name, industry, palette, id),
       db.prepare('DELETE FROM company_drafts WHERE user_id = ?').bind(id)
     ]);
     return json({ company: companyView(await db.prepare('SELECT * FROM companies WHERE id = ? AND owner_id = ?').bind(id, id).first()) }, 201);
