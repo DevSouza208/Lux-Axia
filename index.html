@@ -528,13 +528,28 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 @media(max-width:550px){.flow-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #cash-checkout{width:100%;margin-top:14px}
-#checkout-dialog{width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--workspace-surface);color:var(--ink)}
+#checkout-dialog{width:min(390px,calc(100% - 32px));max-height:calc(100dvh - 24px);padding:16px;border:1px solid var(--workspace-edge);border-radius:14px;background:var(--workspace-surface);color:var(--workspace-text)}
 #checkout-dialog::backdrop{background:#000a}
-#checkout-form{display:grid;gap:12px}
-#checkout-form h2,#checkout-form p{margin:0}
-#checkout-form fieldset{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
-#checkout-form fieldset label{display:inline-flex;align-items:center;gap:5px;margin-inline-end:12px}
-#checkout-form input[type=radio]{width:auto;min-height:0;accent-color:var(--accent)}
+.checkout-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--workspace-edge)}
+#checkout-title{font-size:1.25rem;line-height:1.2;margin:0 0 4px}
+.checkout-heading p,#checkout-selected-method{margin:0;color:var(--workspace-muted);font-size:.83rem}
+#checkout-total{font-size:1.1rem;font-variant-numeric:tabular-nums}
+#checkout-dialog h3{margin:0 0 8px;font-size:.96rem}
+#checkout-confirm-title:focus{outline:none}
+#checkout-selected-method{margin-bottom:5px}
+#checkout-methods ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+#checkout-methods button,.checkout-answers button{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--workspace-edge);border-radius:8px;background:var(--workspace-field);color:var(--workspace-text);text-align:left;font:inherit;font-size:.84rem;cursor:pointer}
+#checkout-methods button{display:flex;align-items:center;justify-content:space-between}
+#checkout-methods button::after{content:"";width:6px;height:6px;border:solid var(--workspace-muted);border-width:0 1px 1px 0;transform:rotate(-45deg);margin-right:3px}
+.checkout-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.checkout-answers button{display:grid;gap:3px}
+.checkout-answers button:first-child{border-color:var(--workspace-logo);color:var(--workspace-logo)}
+.checkout-answers button span{color:var(--workspace-muted);font-size:.74rem}
+#checkout-methods button:hover,.checkout-answers button:hover{border-color:var(--workspace-logo)}
+#checkout-dialog button:disabled{opacity:.55;cursor:default}
+#checkout-dialog footer{display:flex;justify-content:flex-end;gap:12px;margin-top:9px}
+#checkout-dialog footer button{min-height:32px;color:var(--workspace-muted)}
+#checkout-status:empty{display:none}
 
 .palette-fields{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}
 .palette-fields legend{padding-inline:6px;font-size:.9rem;font-weight:700}
@@ -881,17 +896,34 @@ html[data-theme] body{background:var(--workspace-bg)}
   </div>
 </main>
 <dialog id="checkout-dialog" aria-labelledby="checkout-title">
-  <form id="checkout-form">
-    <h2 id="checkout-title">Finalizar venda</h2>
-    <p>Total a cobrar <strong id="checkout-total"></strong></p>
-    <div class="field"><label for="checkout-method">Forma de pagamento</label><select required id="checkout-method"><option value="">Selecione</option><option value="pix">Pix</option><option value="cash">Dinheiro</option><option value="debit">Cartão de débito</option><option value="credit">Cartão de crédito</option><option value="platform">Pela plataforma</option><option value="other">Outro</option></select></div>
-    <fieldset><legend>O pagamento já foi feito?</legend>
-      <label><input type="radio" required name="paid" value="yes"> Sim</label>
-      <label><input type="radio" required name="paid" value="no"> Não</label>
-    </fieldset>
-    <p id="checkout-status" class="notice" role="status"></p>
-    <div class="image-crop-actions"><button id="checkout-cancel" type="button">Cancelar</button><button class="submit" type="submit">Registrar venda</button></div>
-  </form>
+  <div class="checkout-heading">
+    <div><h2 id="checkout-title">Finalizar venda</h2><p>Total a cobrar</p></div>
+    <strong id="checkout-total"></strong>
+  </div>
+  <section id="checkout-methods" aria-labelledby="checkout-method-title">
+    <h3 id="checkout-method-title">Forma de pagamento</h3>
+    <ul>
+      <li><button type="button" data-method="pix">Pix</button></li>
+      <li><button type="button" data-method="cash">Dinheiro</button></li>
+      <li><button type="button" data-method="debit">Cartão de débito</button></li>
+      <li><button type="button" data-method="credit">Cartão de crédito</button></li>
+      <li><button type="button" data-method="platform">Pela plataforma</button></li>
+      <li><button type="button" data-method="other">Outro</button></li>
+    </ul>
+  </section>
+  <section id="checkout-confirm" aria-labelledby="checkout-confirm-title" hidden>
+    <p id="checkout-selected-method"></p>
+    <h3 id="checkout-confirm-title" tabindex="-1">O pagamento já foi feito?</h3>
+    <div class="checkout-answers">
+      <button type="button" data-paid="yes"><strong>Sim</strong><span>Registrar como pago</span></button>
+      <button type="button" data-paid="no"><strong>Não</strong><span>Registrar como pendente</span></button>
+    </div>
+  </section>
+  <p id="checkout-status" class="notice" role="status"></p>
+  <footer>
+    <button id="checkout-back" class="text-button" type="button" hidden>Trocar método</button>
+    <button id="checkout-cancel" class="text-button" type="button">Cancelar</button>
+  </footer>
 </dialog>
 <dialog id="image-crop" aria-labelledby="image-crop-title">
   <form method="dialog">
@@ -2587,8 +2619,14 @@ get('cash-clear').addEventListener('click', () => {
 const flowPanel = get('cash-flow-panel');
 const flowForm = get('flow-form');
 const checkout = get('checkout-dialog');
-const checkoutForm = get('checkout-form');
-const checkoutMethod = get('checkout-method');
+const checkoutMethods = get('checkout-methods');
+const checkoutConfirm = get('checkout-confirm');
+const checkoutBack = get('checkout-back');
+const checkoutCancel = get('checkout-cancel');
+const checkoutAnswers = [...checkoutConfirm.querySelectorAll('[data-paid]')];
+const checkoutMethodNames = Object.fromEntries([...checkoutMethods.querySelectorAll('[data-method]')]
+  .map(button => [button.dataset.method, button.textContent.trim()]));
+let selectedCheckoutMethod = '';
 const checkoutButton = get('cash-checkout');
 let checkoutRequest;
 let ledgerRequest;
@@ -2618,7 +2656,7 @@ async function loadCashFlow() {
       amount.textContent = (movement.kind === 'exit' ? '− ' : '') + formatSaleCents(movement.amount_cents);
       const meta = document.createElement('small');
       const stamp = movement.paid_at || movement.created_at;
-      const method = [...checkoutMethod.options].find(option => option.value === movement.payment_method)?.textContent;
+      const method = checkoutMethodNames[movement.payment_method];
       const type = movement.kind === 'exit' ? 'Saída' : movement.kind === 'entry' ? 'Entrada' : movement.paid_at ? 'Venda paga' : 'Pagamento pendente';
       meta.textContent = [type, platformLabels[movement.platform], method, movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'))].filter(Boolean).join(' · ');
       row.append(label, amount, meta);
@@ -2683,32 +2721,52 @@ flowForm.addEventListener('submit', async event => {
   }
 });
 
-checkoutButton.addEventListener('click', () => {
-  checkoutForm.reset();
+function showCheckoutStep(method = '') {
+  selectedCheckoutMethod = method;
+  checkoutMethods.hidden = Boolean(method);
+  checkoutConfirm.hidden = !method;
+  checkoutBack.hidden = !method;
   get('checkout-status').textContent = '';
+  if (method) {
+    get('checkout-selected-method').textContent = checkoutMethodNames[method];
+    get('checkout-confirm-title').focus();
+  }
+}
+checkoutButton.addEventListener('click', () => {
+  showCheckoutStep();
   get('checkout-total').textContent = get('cash-total').textContent;
   checkout.showModal();
 });
-get('checkout-cancel').addEventListener('click', () => checkout.close());
-checkout.addEventListener('cancel', event => {
-  if (get('checkout-cancel').disabled) event.preventDefault();
+checkoutMethods.addEventListener('click', event => {
+  const button = event.target.closest('[data-method]');
+  if (button) showCheckoutStep(button.dataset.method);
 });
-checkoutForm.addEventListener('submit', async event => {
-  event.preventDefault();
+checkoutBack.addEventListener('click', () => {
+  const previous = selectedCheckoutMethod;
+  showCheckoutStep();
+  checkoutMethods.querySelector('[data-method="' + previous + '"]')?.focus();
+});
+checkoutCancel.addEventListener('click', () => checkout.close());
+checkout.addEventListener('cancel', event => {
+  if (checkoutCancel.disabled) event.preventDefault();
+});
+for (const button of checkoutAnswers) button.addEventListener('click', () => registerCheckout(button.dataset.paid === 'yes'));
+
+async function registerCheckout(paid) {
+  if (!selectedCheckoutMethod || checkoutCancel.disabled) return;
   const status = get('checkout-status');
-  const cancel = get('checkout-cancel');
-  const submit = event.submitter;
+  const controls = [checkoutCancel, checkoutBack, ...checkoutAnswers];
   const companyId = cashCatalog.companyId;
   const cart = cartForCompany();
   const platform = cashPlatform.value;
   const entries = cashItems().filter(item => cart.has(item.key)).map(item => ({ item, units: cart.get(item.key) }));
   if (!entries.length) return;
   const data = { companyId, platform, amount: cashTotal(entries, platform).toString(),
-    payment: checkoutMethod.value, paid: new FormData(checkoutForm).get('paid') === 'yes',
+    payment: selectedCheckoutMethod, paid,
     items: entries.map(({ item, units }) => ({ key: item.key, units })) };
   const signature = JSON.stringify(data);
   if (checkoutRequest?.signature !== signature) checkoutRequest = { signature, id: crypto.randomUUID() };
-  cancel.disabled = submit.disabled = true;
+  for (const control of controls) control.disabled = true;
   status.textContent = 'Registrando…';
   try {
     await send('cash-checkout', { ...data, id: checkoutRequest.id });
@@ -2722,9 +2780,9 @@ checkoutForm.addEventListener('submit', async event => {
   } catch (error) {
     status.textContent = error.message;
   } finally {
-    cancel.disabled = submit.disabled = false;
+    for (const control of controls) control.disabled = false;
   }
-});
+}
 
 const catalogViewButtons = [
   ['grid', 'Miniaturas', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
