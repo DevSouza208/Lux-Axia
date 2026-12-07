@@ -268,6 +268,87 @@ async function handleProducts({ request, env }, route, company) {
   return json({ product: productView(updated) });
 }
 
+const recipeUnitTypes = {
+  g: 'mass', kg: 'mass', ml: 'volume', L: 'volume', un: 'count', par: 'count',
+  duzia: 'count', pacote: 'pack', caixa: 'box', cm: 'length', m: 'length', m2: 'area'
+};
+const defaultPlatformRates = { store: 0, ifood: 3400, '99food': 4400, keeta: 4400 };
+
+function recipeView(row, ingredients = []) {
+  return { id: row.id, name: row.name, yieldUnits: row.yield_units, laborCents: row.labor_cents, ingredients };
+}
+
+async function handleRecipes(request, db, route, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const companyId = company.id;
+  if (request.method === 'GET' && route === 'recipes') {
+    const [recipes, ingredients, catalog, rates] = await db.batch([
+      db.prepare('SELECT * FROM recipes WHERE company_id = ? ORDER BY name COLLATE NOCASE, id').bind(companyId),
+      db.prepare(`
+        SELECT i.recipe_id, i.ingredient_id, i.quantity_milli, i.unit
+        FROM recipe_ingredients i JOIN recipes r ON r.id = i.recipe_id
+        WHERE r.company_id = ? ORDER BY i.recipe_id, i.position
+      `).bind(companyId),
+      db.prepare('SELECT * FROM products WHERE company_id = ? ORDER BY name COLLATE NOCASE, id').bind(companyId),
+      db.prepare('SELECT platform, rate_bps FROM platform_rates WHERE company_id = ?').bind(companyId)
+    ]);
+    const lines = new Map();
+    for (const row of ingredients.results) {
+      if (!lines.has(row.recipe_id)) lines.set(row.recipe_id, []);
+      lines.get(row.recipe_id).push({ ingredientId: row.ingredient_id, quantityMilli: row.quantity_milli, unit: row.unit });
+    }
+    return json({
+      companyId,
+      recipes: recipes.results.map(row => recipeView(row, lines.get(row.id))),
+      catalog: catalog.results.map(productView),
+      rates: { ...defaultPlatformRates, ...Object.fromEntries(rates.results.map(row => [row.platform, row.rate_bps])) }
+    });
+  }
+  if (request.method !== 'POST') return problem('Método inválido.', 405);
+  const data = await bodyOf(request);
+  if (data?.companyId !== companyId) return problem('A empresa ativa mudou. Abra a seção de novo.', 409);
+  if (route === 'platform-rates') {
+    const platforms = Object.keys(defaultPlatformRates);
+    if (!platforms.every(key => Number.isSafeInteger(data.rates?.[key]) && data.rates[key] >= 0 && data.rates[key] <= 9999)) {
+      return problem('Informe taxas de 0% a 99,99%.');
+    }
+    await db.batch(platforms.map(key => db.prepare(`
+      INSERT INTO platform_rates (company_id, platform, rate_bps) VALUES (?, ?, ?)
+      ON CONFLICT(company_id, platform) DO UPDATE SET rate_bps = excluded.rate_bps
+    `).bind(companyId, key, data.rates[key])));
+    return json({ ok: true });
+  }
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  const { id, yieldUnits, laborCents, ingredients } = data;
+  if (!name || name.length > 100 || !Number.isSafeInteger(yieldUnits) || yieldUnits < 1 || yieldUnits > 1000000 ||
+      !Number.isSafeInteger(laborCents) || laborCents < 0 || laborCents > 999999999 ||
+      !Array.isArray(ingredients) || ingredients.length < 1 || ingredients.length > 50) {
+    return problem('Preencha o nome, o rendimento, a mão de obra e pelo menos um insumo.');
+  }
+  if (id !== undefined && (typeof id !== 'string' || id.length > 64)) return problem('Produto inválido.');
+  if (id !== undefined && !await db.prepare('SELECT id FROM recipes WHERE id = ? AND company_id = ?').bind(id, companyId).first()) {
+    return problem('Produto não encontrado.', 404);
+  }
+  const insumos = await db.prepare('SELECT id, quantity_unit FROM products WHERE company_id = ?').bind(companyId).all();
+  const units = new Map(insumos.results.map(row => [row.id, recipeUnitTypes[row.quantity_unit ?? 'g']]));
+  if (!ingredients.every(item => item && units.has(item.ingredientId) &&
+    Number.isSafeInteger(item.quantityMilli) && item.quantityMilli > 0 && item.quantityMilli <= 999999999 &&
+    Object.hasOwn(recipeUnitTypes, item.unit) && recipeUnitTypes[item.unit] === units.get(item.ingredientId))) {
+    return problem('Escolha insumos da empresa e use quantidades e unidades compatíveis.');
+  }
+  const recipeId = id ?? crypto.randomUUID();
+  const statements = id === undefined
+    ? [db.prepare('INSERT INTO recipes (id, company_id, name, yield_units, labor_cents) VALUES (?, ?, ?, ?, ?)').bind(recipeId, companyId, name, yieldUnits, laborCents)]
+    : [
+      db.prepare('UPDATE recipes SET name = ?, yield_units = ?, labor_cents = ? WHERE id = ? AND company_id = ?').bind(name, yieldUnits, laborCents, recipeId, companyId),
+      db.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?').bind(recipeId)
+    ];
+  await db.batch([...statements, ...ingredients.map((line, position) => db.prepare(
+    'INSERT INTO recipe_ingredients (recipe_id, position, ingredient_id, quantity_milli, unit) VALUES (?, ?, ?, ?, ?)'
+  ).bind(recipeId, position, line.ingredientId, line.quantityMilli, line.unit))]);
+  return json({ recipe: { id: recipeId, name, yieldUnits, laborCents, ingredients } }, id === undefined ? 201 : 200);
+}
+
 async function handle({ request, env, params }) {
   const route = (Array.isArray(params.path) ? params.path : [params.path]).join('/');
   const method = request.method;
@@ -295,6 +376,7 @@ async function handle({ request, env, params }) {
     ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
     LIMIT 1
   `).bind(id).first();
+  if (route === 'recipes' || route === 'platform-rates') return handleRecipes(request, db, route, company);
   if (route === 'products' || route.startsWith('products/')) return handleProducts({ request, env }, route, company);
   if (method === 'GET' && route === 'companies') {
     const rows = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id').bind(id).all();

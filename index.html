@@ -350,6 +350,38 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-description-field textarea{width:100%;min-width:0;min-height:105px;resize:vertical;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:11px 12px;font:inherit;font-size:16px;line-height:1.5}
 .product-description-field textarea::placeholder{color:var(--muted)}
 .product-description-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.recipe-workspace{width:min(100%,1160px);min-width:0;align-self:start;justify-self:center}
+.recipe-heading{margin-bottom:22px}
+.recipe-heading h2:focus,.recipe-workspace .product-form-heading h2:focus{outline:none}
+.recipe-workspace:has(#recipe-form:not([hidden])) .recipe-heading{display:none}
+.recipe-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,30px);align-items:start}
+.recipe-fields,.recipe-summary{min-width:0;padding:clamp(16px,3vw,25px);background:var(--workspace-surface);border:1px solid var(--line);border-radius:14px}
+.recipe-workspace select{width:100%;min-width:0;height:49px;padding-inline:9px;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px}
+.recipe-summary h3,.recipe-ingredients-heading h3{margin:0;font-size:1rem}
+.recipe-ingredients-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0 11px}
+.recipe-ingredients-heading button{padding:6px 0}
+.recipe-line{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.65fr) minmax(0,.65fr) auto;align-items:end;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.recipe-line .field{margin:0;min-width:0}
+.recipe-line .remove-ingredient{width:32px;min-height:45px;font-size:1.15rem;color:var(--muted);padding:0}
+.recipe-line-cost{grid-column:1/-1;color:var(--muted);font-size:.82rem;text-align:right}
+.recipe-summary dl,.pricing-costs{display:grid;gap:12px;margin:18px 0}
+.recipe-summary dl div,.pricing-costs div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.recipe-summary dt,.pricing-costs dt{color:var(--muted);font-size:.86rem}
+.recipe-summary dd,.pricing-costs dd{margin:0;text-align:right;font-weight:650}
+.recipe-summary .recipe-summary-total{border-top:1px solid var(--line);padding-top:13px}
+.recipe-summary .submit{background:#087f5b;color:white;box-shadow:none;margin-top:6px}
+.recipe-summary .notice:not(:empty){margin-bottom:10px}
+.recipe-card{min-height:145px;justify-content:end}
+#recipe-grid .add-product{min-height:145px}
+.pricing-rate{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,90px) auto;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 0}
+.pricing-rate:first-child{margin-top:14px}
+.pricing-rate output{min-width:60px;text-align:right;font-weight:700}
+.pricing-rate .rate-field{position:relative}
+.pricing-rate .rate-field input{height:36px;padding:0 22px 0 8px}
+.pricing-rate .rate-field span{position:absolute;right:7px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.83rem;pointer-events:none}
+#platform-rates>button{padding:8px 0}
+@media(max-width:1050px){.recipe-layout{grid-template-columns:1fr}}
+@media(max-width:720px){.company-empty .company-main:has(.recipe-workspace:not([hidden])){padding-top:72px}.recipe-workspace .company-fields{grid-template-columns:1fr;gap:0}.recipe-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.recipe-line .field:first-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -390,7 +422,8 @@ html[data-theme] body{background:var(--workspace-bg)}
     <nav id="company-navigation" class="company-navigation" aria-label="Área da empresa" hidden>
       <button type="button" data-section="0" aria-current="page" title="Início" aria-label="Início"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span class="sidebar-label">Início</span></button>
       <button type="button" data-section="2" title="Insumos" aria-label="Insumos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10m-4-16 9 4"/></svg><span class="sidebar-label">Insumos</span></button>
-      <button type="button" data-section="3" title="Plataformas" aria-label="Plataformas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 1 4 4h-3m-1-2a4 4 0 1 1-4-4h3m-3 3h8"/></svg><span class="sidebar-label">Plataformas</span></button>
+      <button type="button" data-section="recipes" title="Produtos" aria-label="Produtos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v14H4zM3 7l2-4h14l2 4M8 11h8m-6 5h4"/></svg><span class="sidebar-label">Produtos</span></button>
+      <button type="button" data-section="3" title="Precificação" aria-label="Precificação"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 1 4 4h-3m-1-2a4 4 0 1 1-4-4h3m-3 3h8"/></svg><span class="sidebar-label">Precificação</span></button>
       <button type="button" data-section="4" title="Simulador" aria-label="Simulador"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span class="sidebar-label">Simulador</span></button>
     </nav>
     <div class="company-sidebar-footer">
@@ -495,6 +528,64 @@ html[data-theme] body{background:var(--workspace-bg)}
           </div>
         </div>
       </form>
+    </section>
+    <section id="recipes-panel" class="recipe-workspace" aria-labelledby="recipes-title" hidden>
+      <div class="recipe-heading">
+        <h2 id="recipes-title" tabindex="-1">Produtos</h2>
+      </div>
+      <p id="recipes-status" class="notice" role="status"></p>
+      <div id="recipe-grid" class="product-grid">
+        <button type="button" id="new-recipe" class="add-product"><span aria-hidden="true">+</span><strong>Novo produto</strong></button>
+      </div>
+      <form id="recipe-form" hidden>
+        <div class="product-form-heading">
+          <button type="button" id="back-recipes" class="text-button"><span aria-hidden="true">←</span> Voltar aos produtos</button>
+          <h2 id="recipe-form-title" tabindex="-1">Novo produto</h2>
+        </div>
+        <div class="recipe-layout">
+          <div class="recipe-fields">
+            <div class="field"><label for="recipe-name">Nome do produto</label><input id="recipe-name" maxlength="100" required placeholder="Ex. Geladinho de manga"></div>
+            <div class="company-fields">
+              <div class="field"><label for="recipe-yield">Rendimento da receita (un.)</label><input id="recipe-yield" inputmode="numeric" maxlength="7" placeholder="15" required></div>
+              <div class="field"><label for="recipe-labor">Mão de obra da receita (R$)</label><input id="recipe-labor" inputmode="decimal" maxlength="12" placeholder="0,00"></div>
+            </div>
+            <div class="recipe-ingredients-heading"><h3>Insumos da receita</h3><button type="button" id="add-recipe-line" class="text-button">+ Adicionar insumo</button></div>
+            <div id="recipe-lines"></div>
+            <p id="recipe-form-status" class="notice" role="status"></p>
+          </div>
+          <aside class="recipe-summary" aria-labelledby="recipe-summary-title">
+            <h3 id="recipe-summary-title">Custos da receita</h3>
+            <dl>
+              <div><dt>Insumos</dt><dd id="recipe-ingredients-total">—</dd></div>
+              <div><dt>Mão de obra do lote</dt><dd id="recipe-labor-total">—</dd></div>
+              <div><dt>Custo do lote</dt><dd id="recipe-batch-total">—</dd></div>
+              <div class="recipe-summary-total"><dt>Custo por unidade</dt><dd id="recipe-unit-total">—</dd></div>
+            </dl>
+            <button type="submit" class="submit">Salvar produto</button>
+          </aside>
+        </div>
+      </form>
+    </section>
+    <section id="pricing-panel" class="recipe-workspace" aria-labelledby="pricing-title" hidden>
+      <div class="recipe-heading"><h2 id="pricing-title" tabindex="-1">Precificação</h2></div>
+      <p id="pricing-status" class="notice" role="status"></p>
+      <div id="pricing-workspace" class="recipe-layout" hidden>
+        <div class="recipe-fields">
+          <div class="field"><label for="pricing-recipe">Produto</label><select id="pricing-recipe"></select></div>
+          <div class="field"><label for="pricing-profit">Lucro desejado por unidade (R$)</label><input id="pricing-profit" inputmode="decimal" maxlength="12" placeholder="0,00"></div>
+          <dl id="pricing-costs" class="pricing-costs" hidden>
+            <div><dt>Custo por unidade</dt><dd id="pricing-unit-cost">—</dd></div>
+            <div><dt>Quanto precisa sobrar após a taxa</dt><dd id="pricing-target">—</dd></div>
+          </dl>
+          <p id="pricing-calculation-status" class="notice" role="status"></p>
+        </div>
+        <form id="platform-rates" class="recipe-summary">
+          <h3>Preço de anúncio</h3>
+          <div id="pricing-results"></div>
+          <p id="rates-status" class="notice" role="status"></p>
+          <button type="submit" class="text-button">Salvar taxas</button>
+        </form>
+      </div>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
@@ -788,6 +879,12 @@ function showCompanySection(button) {
     showProducts();
     return;
   }
+  if (button.dataset.section === 'recipes' || button.dataset.section === '3') {
+    setCompanyMenu(false);
+    if (button.dataset.section === 'recipes') showRecipes();
+    else showPricing();
+    return;
+  }
   const initial = button.dataset.section === '0';
   get('home-title').textContent = initial ? 'Em construção' : button.textContent.trim();
   get('home-status').hidden = initial;
@@ -831,7 +928,7 @@ function updateCompanyPicker(company) {
   }
 }
 function showCompanyPane(id) {
-  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel']) get(pane).hidden = pane !== id;
+  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
   companyPicker.open = false;
@@ -1205,6 +1302,359 @@ productForm.addEventListener('submit', async event => {
   } finally {
     productSaving = false;
     buttons.forEach(button => { button.disabled = false; });
+  }
+});
+
+const recipePanel = get('recipes-panel');
+const recipeForm = get('recipe-form');
+const recipeGrid = get('recipe-grid');
+const newRecipe = get('new-recipe');
+const pricingPanel = get('pricing-panel');
+const pricingPicker = get('pricing-recipe');
+const pricingProfit = get('pricing-profit');
+const rateForm = get('platform-rates');
+const recipeLines = get('recipe-lines');
+const recipeUnits = {
+  g: ['mass', 1, 'g'], kg: ['mass', 1000, 'kg'],
+  ml: ['volume', 1, 'ml'], L: ['volume', 1000, 'L'],
+  un: ['count', 1, 'un.'], par: ['count', 2, 'Par'], duzia: ['count', 12, 'Dúzia'],
+  pacote: ['pack', 1, 'Pacote'], caixa: ['box', 1, 'Caixa'],
+  cm: ['length', 1, 'cm'], m: ['length', 100, 'm'], m2: ['area', 1, 'm²']
+};
+const platformLabels = { store: 'Loja', ifood: 'iFood', '99food': '99Food', keeta: 'Keeta' };
+let recipeData;
+let recipeLoad = 0;
+let recipeCompanyId;
+let editedRecipe;
+let lineSequence = 0;
+
+function fraction(numerator, denominator = 1n) {
+  let a = numerator;
+  let b = denominator;
+  while (b !== 0n) [a, b] = [b, a % b];
+  return [numerator / a, denominator / a];
+}
+function addAmounts([n1, d1], [n2, d2]) {
+  return fraction(n1 * d2 + n2 * d1, d1 * d2);
+}
+function ingredientCost(ingredient, line) {
+  const bought = recipeUnits[ingredient?.unit];
+  const used = recipeUnits[line.unit];
+  if (!bought || !used || bought[0] !== used[0] || !Number.isSafeInteger(line.quantityMilli) ||
+      line.quantityMilli < 1 || line.quantityMilli > 999999999) return null;
+  const boughtMilli = BigInt(ingredient.quantityBase) * (1000n / 10n ** BigInt(quantityDecimals(ingredient.unit)));
+  return fraction(BigInt(ingredient.priceCents) * BigInt(line.quantityMilli) * BigInt(used[1]), boughtMilli * BigInt(bought[1]));
+}
+function recipeCost(recipe, catalog) {
+  const ingredients = new Map(catalog.map(item => [item.id, item]));
+  const costs = recipe.ingredients.map(line => ingredientCost(ingredients.get(line.ingredientId), line));
+  if (!costs.length || costs.includes(null) || !Number.isSafeInteger(recipe.yieldUnits) ||
+      recipe.yieldUnits < 1 || recipe.yieldUnits > 1000000 || !Number.isSafeInteger(recipe.laborCents) ||
+      recipe.laborCents < 0 || recipe.laborCents > 999999999) return null;
+  const ingredientTotal = costs.reduce(addAmounts, [0n, 1n]);
+  const labor = [BigInt(recipe.laborCents), 1n];
+  const batch = addAmounts(ingredientTotal, labor);
+  return { ingredientTotal, labor, batch, unit: fraction(batch[0], batch[1] * BigInt(recipe.yieldUnits)) };
+}
+function formatCost([numerator, denominator]) {
+  return prices.format(Number(numerator) / Number(denominator) / 100);
+}
+function priceForRate([numerator, denominator], basisPoints) {
+  const divisor = denominator * BigInt(10000 - basisPoints);
+  return (numerator * 10000n + divisor - 1n) / divisor;
+}
+function moneyInput(cents) {
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
+
+function lineField(container, label, control, id) {
+  const field = document.createElement('div');
+  field.className = 'field';
+  const caption = document.createElement('label');
+  caption.htmlFor = id;
+  caption.textContent = label;
+  control.id = id;
+  field.append(caption, control);
+  container.append(field);
+}
+function readRecipeLine(row) {
+  return {
+    ingredientId: row.querySelector('[data-line="ingredient"]').value,
+    quantityMilli: decimalInteger(row.querySelector('[data-line="quantity"]').value, 3),
+    unit: row.querySelector('[data-line="unit"]').value
+  };
+}
+function drawRecipeLine(line = {}) {
+  const row = document.createElement('div');
+  row.className = 'recipe-line';
+  const uid = 'ingredient-' + ++lineSequence;
+  const ingredient = document.createElement('select');
+  ingredient.dataset.line = 'ingredient';
+  ingredient.required = true;
+  ingredient.append(new Option('Escolha um insumo', ''));
+  for (const item of recipeData.catalog) ingredient.append(new Option(item.name, item.id));
+  ingredient.value = line.ingredientId || '';
+  lineField(row, 'Insumo', ingredient, uid);
+  const quantity = document.createElement('input');
+  quantity.dataset.line = 'quantity';
+  quantity.inputMode = 'decimal';
+  quantity.maxLength = 11;
+  quantity.required = true;
+  quantity.placeholder = '0';
+  quantity.value = line.quantityMilli ? String(line.quantityMilli / 1000).replace('.', ',') : '';
+  lineField(row, 'Quantidade usada', quantity, uid + '-quantity');
+  const unit = document.createElement('select');
+  unit.dataset.line = 'unit';
+  unit.required = true;
+  function updateUnit(preferred) {
+    const item = recipeData.catalog.find(item => item.id === ingredient.value);
+    const type = recipeUnits[item?.unit]?.[0];
+    const options = Object.entries(recipeUnits).filter(([, measure]) => measure[0] === type);
+    unit.replaceChildren(...options.map(([value, measure]) => new Option(measure[2], value)));
+    if (!options.length) unit.append(new Option('—', ''));
+    if (preferred && options.length && !options.some(([value]) => value === preferred)) unit.prepend(new Option('Selecione', ''));
+    unit.value = preferred ? (options.some(([value]) => value === preferred) ? preferred : '') : item?.unit || '';
+  }
+  updateUnit(line.unit);
+  ingredient.addEventListener('change', () => updateUnit());
+  lineField(row, 'Unidade', unit, uid + '-unit');
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'text-button remove-ingredient';
+  remove.textContent = '×';
+  remove.setAttribute('aria-label', 'Remover insumo da receita');
+  remove.addEventListener('click', () => {
+    row.remove();
+    if (!recipeLines.children.length) drawRecipeLine();
+    paintRecipeCosts();
+  });
+  const cost = document.createElement('div');
+  cost.className = 'recipe-line-cost';
+  row.append(remove, cost);
+  recipeLines.append(row);
+  return ingredient;
+}
+function readRecipe() {
+  return {
+    name: get('recipe-name').value.trim(),
+    yieldUnits: decimalInteger(get('recipe-yield').value, 0),
+    laborCents: get('recipe-labor').value.trim() ? decimalInteger(get('recipe-labor').value, 2) : 0,
+    ingredients: Array.from(recipeLines.children, readRecipeLine)
+  };
+}
+function paintRecipeCosts() {
+  const recipe = readRecipe();
+  const totals = recipeCost(recipe, recipeData.catalog);
+  for (const [index, row] of Array.from(recipeLines.children).entries()) {
+    const line = recipe.ingredients[index];
+    const item = recipeData.catalog.find(item => item.id === line.ingredientId);
+    const cost = ingredientCost(item, line);
+    row.querySelector('.recipe-line-cost').textContent = cost ? formatCost(cost) : '—';
+  }
+  for (const [id, value] of Object.entries({ ingredients: totals?.ingredientTotal, labor: totals?.labor, batch: totals?.batch, unit: totals?.unit })) {
+    get('recipe-' + id + '-total').textContent = value ? formatCost(value) : '—';
+  }
+}
+function showRecipeCards() {
+  recipeForm.hidden = true;
+  recipeGrid.hidden = false;
+  const cards = recipeData.recipes.map(recipe => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'product-card recipe-card';
+    const details = document.createElement('span');
+    details.className = 'product-details';
+    const name = document.createElement('strong');
+    name.textContent = recipe.name;
+    const subtitle = document.createElement('span');
+    const cost = recipeCost(recipe, recipeData.catalog);
+    subtitle.textContent = cost ? formatCost(cost.unit) + ' de custo por un.' : 'Custo indisponível';
+    const yieldLabel = document.createElement('span');
+    yieldLabel.className = 'product-category-tag';
+    yieldLabel.textContent = recipe.yieldUnits + ' un. por receita';
+    details.append(name, subtitle, yieldLabel);
+    card.append(details);
+    card.addEventListener('click', () => openRecipe(recipe));
+    return card;
+  });
+  recipeGrid.replaceChildren(newRecipe, ...cards);
+}
+function openRecipe(recipe) {
+  editedRecipe = recipe;
+  get('recipe-name').value = recipe?.name || '';
+  get('recipe-yield').value = recipe?.yieldUnits || '';
+  get('recipe-labor').value = recipe ? moneyInput(recipe.laborCents) : '';
+  get('recipe-form-title').textContent = recipe ? 'Editar produto' : 'Novo produto';
+  get('recipe-form-status').textContent = '';
+  recipeLines.replaceChildren();
+  for (const line of recipe?.ingredients || [{}]) drawRecipeLine(line);
+  recipeGrid.hidden = true;
+  recipeForm.hidden = false;
+  paintRecipeCosts();
+  get('recipe-form-title').focus();
+}
+function goToInsumos() {
+  showCompanySection(companyNavigation.querySelector('[data-section="2"]'));
+}
+async function readRecipeWorkspace(panel, status) {
+  const run = ++recipeLoad;
+  const companyId = activeCompany?.id;
+  status.textContent = 'Carregando…';
+  try {
+    const result = await api('recipes');
+    if (run !== recipeLoad || panel.hidden || result.companyId !== activeCompany?.id || result.companyId !== companyId) return false;
+    recipeData = result;
+    recipeCompanyId = companyId;
+    status.textContent = '';
+    return true;
+  } catch (error) {
+    if (run === recipeLoad && !panel.hidden) status.textContent = error.message;
+    return false;
+  }
+}
+async function showRecipes() {
+  showCompanyPane('recipes-panel');
+  get('recipes-title').focus();
+  recipeForm.hidden = true;
+  recipeGrid.hidden = false;
+  recipeGrid.replaceChildren(newRecipe);
+  newRecipe.disabled = true;
+  const status = get('recipes-status');
+  if (!await readRecipeWorkspace(recipePanel, status)) return;
+  showRecipeCards();
+  newRecipe.disabled = false;
+}
+newRecipe.addEventListener('click', () => {
+  if (recipeData.catalog.length) openRecipe(null);
+  else {
+    const status = get('recipes-status');
+    status.textContent = 'Cadastre um insumo antes de montar a receita. ';
+    const link = document.createElement('button');
+    link.className = 'text-button';
+    link.type = 'button';
+    link.textContent = 'Abrir Insumos';
+    link.addEventListener('click', goToInsumos);
+    status.append(link);
+  }
+});
+get('add-recipe-line').addEventListener('click', () => {
+  if (recipeLines.children.length < 50) drawRecipeLine().focus();
+  else get('recipe-form-status').textContent = 'Cada receita aceita até 50 insumos.';
+});
+recipeForm.addEventListener('input', paintRecipeCosts);
+recipeForm.addEventListener('change', paintRecipeCosts);
+get('back-recipes').addEventListener('click', () => {
+  showRecipeCards();
+  get('recipes-title').focus();
+});
+recipeForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = recipeForm.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  const status = get('recipe-form-status');
+  const recipe = readRecipe();
+  if (!recipe.name || !recipeCost(recipe, recipeData.catalog)) {
+    status.textContent = 'Confira as quantidades, as unidades, o rendimento e o valor da mão de obra.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Salvando…';
+  const companyId = recipeCompanyId;
+  try {
+    await send('recipes', { ...recipe, id: editedRecipe?.id, companyId });
+    if (!recipePanel.hidden && activeCompany?.id === companyId) await showRecipes();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+const rateControls = Object.entries(platformLabels).map(([key, label]) => {
+  const row = document.createElement('div');
+  row.className = 'pricing-rate';
+  const caption = document.createElement('label');
+  caption.textContent = label;
+  caption.htmlFor = 'rate-' + key;
+  const wrap = document.createElement('div');
+  wrap.className = 'rate-field';
+  const input = document.createElement('input');
+  input.id = caption.htmlFor;
+  input.inputMode = 'decimal';
+  input.maxLength = 5;
+  input.required = true;
+  input.setAttribute('aria-label', 'Taxa de ' + label + ' (%)');
+  const symbol = document.createElement('span');
+  symbol.textContent = '%';
+  symbol.setAttribute('aria-hidden', 'true');
+  const output = document.createElement('output');
+  output.textContent = '—';
+  output.setAttribute('aria-label', 'Preço de anúncio na plataforma ' + label);
+  wrap.append(input, symbol);
+  row.append(caption, wrap, output);
+  get('pricing-results').append(row);
+  return { key, input, output };
+});
+function readRates() {
+  return Object.fromEntries(rateControls.map(({ key, input }) => [key, decimalInteger(input.value, 2)]));
+}
+function validRate(value) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= 9999;
+}
+function paintPricing() {
+  const recipe = recipeData.recipes.find(item => item.id === pricingPicker.value);
+  const costs = recipe && recipeCost(recipe, recipeData.catalog);
+  const profit = pricingProfit.value.trim() ? decimalInteger(pricingProfit.value, 2) : null;
+  const profitValid = Number.isSafeInteger(profit) && profit >= 0 && profit <= 999999999;
+  const target = costs && profitValid ? addAmounts(costs.unit, [BigInt(profit), 1n]) : null;
+  get('pricing-costs').hidden = !costs;
+  get('pricing-unit-cost').textContent = costs ? formatCost(costs.unit) : '—';
+  get('pricing-target').textContent = target ? formatCost(target) : '—';
+  const rates = readRates();
+  for (const { key, output } of rateControls) {
+    output.textContent = target && validRate(rates[key]) ? prices.format(Number(priceForRate(target, rates[key])) / 100) : '—';
+  }
+  get('pricing-calculation-status').textContent = !costs ? 'Revise os insumos e as unidades desse produto.' :
+    profit !== null && !profitValid ? 'Informe um lucro em reais com até duas casas decimais.' : '';
+}
+async function showPricing() {
+  showCompanyPane('pricing-panel');
+  get('pricing-title').focus();
+  get('pricing-workspace').hidden = true;
+  const status = get('pricing-status');
+  if (!await readRecipeWorkspace(pricingPanel, status)) return;
+  if (!recipeData.recipes.length) {
+    status.textContent = 'Crie um produto com receita pra calcular o preço de venda.';
+    return;
+  }
+  pricingPicker.replaceChildren(...recipeData.recipes.map(recipe => new Option(recipe.name, recipe.id)));
+  for (const { key, input } of rateControls) input.value = moneyInput(recipeData.rates[key]);
+  pricingProfit.value = '';
+  get('rates-status').textContent = '';
+  get('pricing-workspace').hidden = false;
+  paintPricing();
+}
+pricingPicker.addEventListener('change', paintPricing);
+pricingProfit.addEventListener('input', paintPricing);
+rateForm.addEventListener('input', paintPricing);
+rateForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = rateForm.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  const status = get('rates-status');
+  const rates = readRates();
+  if (!Object.values(rates).every(validRate)) {
+    status.textContent = 'Informe taxas de 0% a 99,99%.';
+    return;
+  }
+  button.disabled = true;
+  try {
+    await send('platform-rates', { companyId: recipeCompanyId, rates });
+    status.textContent = 'Taxas salvas.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 });
 
