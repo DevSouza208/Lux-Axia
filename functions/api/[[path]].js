@@ -444,6 +444,53 @@ async function handleSales(request, db, route, company) {
 
 const paymentMethods = ['pix', 'cash', 'debit', 'credit', 'platform', 'other'];
 
+
+async function handleCustomers(request, db, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const companyId = company.id;
+  if (request.method === 'GET') {
+    const id = new URL(request.url).searchParams.get('id');
+    if (id !== null) {
+      if (id !== 'legacy' && !/^[0-9a-f-]{36}$/.test(id)) return problem('Cliente inválido.');
+      const customer = id === 'legacy' ? null : await db.prepare(
+        'SELECT id, first_name, last_name, phone FROM customers WHERE company_id = ? AND id = ?'
+      ).bind(companyId, id).first();
+      if (!customer && id !== 'legacy') return problem('Cliente não encontrado.', 404);
+      const filter = id === 'legacy' ? 'customer_id IS NULL AND paid_at IS NULL' : 'customer_id = ?';
+      const debts = await db.prepare(`SELECT id, description, amount_cents, created_at, paid_at
+        FROM cash_movements WHERE company_id = ? AND kind = 'sale' AND ${filter}
+        ORDER BY paid_at IS NOT NULL, created_at DESC, id DESC`).bind(...(customer ? [companyId, id] : [companyId])).all();
+      return json({ companyId, customer, debts: debts.results });
+    }
+    const [customers, legacy] = await db.batch([
+      db.prepare(`SELECT c.id, c.first_name, c.last_name, c.phone,
+        CAST(COALESCE(SUM(m.amount_cents), 0) AS TEXT) AS pending
+        FROM customers c LEFT JOIN cash_movements m ON m.company_id = c.company_id AND m.customer_id = c.id
+          AND m.kind = 'sale' AND m.paid_at IS NULL
+        WHERE c.company_id = ? GROUP BY c.id ORDER BY c.first_name COLLATE NOCASE, c.last_name COLLATE NOCASE, c.id`).bind(companyId),
+      db.prepare(`SELECT CAST(COALESCE(SUM(amount_cents), 0) AS TEXT) AS pending, COUNT(*) AS count
+        FROM cash_movements WHERE company_id = ? AND kind = 'sale' AND paid_at IS NULL AND customer_id IS NULL`).bind(companyId)
+    ]);
+    return json({ companyId, customers: customers.results, legacy: legacy.results[0] });
+  }
+  const data = await bodyOf(request);
+  if (data?.companyId !== companyId) return problem('A empresa ativa mudou.', 409);
+  const first = typeof data.firstName === 'string' ? data.firstName.trim() : '';
+  const last = typeof data.lastName === 'string' ? data.lastName.trim() : '';
+  const phone = typeof data.phone === 'string' ? data.phone.trim() : '';
+  const digits = phone.replace(/\D/g, '');
+  if (!first || first.length > 80 || !last || last.length > 80 || phone.length > 32 ||
+      !/^\+?[\d() .-]+$/.test(phone) || digits.length < 10 || digits.length > 15) {
+    return problem('Informe nome, sobrenome e telefone com DDD.');
+  }
+  if (typeof data.id !== 'string' || !/^[0-9a-f-]{36}$/.test(data.id)) return problem('Cadastro inválido.');
+  await db.prepare(`INSERT INTO customers (company_id, id, first_name, last_name, phone)
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT(company_id, id) DO NOTHING`).bind(companyId, data.id, first, last, phone).run();
+  return json({ companyId, customer: await db.prepare(
+    'SELECT id, first_name, last_name, phone FROM customers WHERE company_id = ? AND id = ?'
+  ).bind(companyId, data.id).first() }, 201);
+}
+
 async function handleCashFlow(request, db, route, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const companyId = company.id;
@@ -471,14 +518,13 @@ async function handleCashFlow(request, db, route, company) {
     const [totals, history, years] = await db.batch([
       db.prepare(`SELECT
         CAST(COALESCE(SUM(CASE WHEN kind <> 'exit' AND paid_at IS NOT NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS entries,
-        CAST(COALESCE(SUM(CASE WHEN kind = 'exit' THEN amount_cents ELSE 0 END), 0) AS TEXT) AS exits,
-        CAST(COALESCE(SUM(CASE WHEN paid_at IS NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS pending
-        FROM cash_movements WHERE company_id = ?${period}`).bind(...scope),
+        CAST(COALESCE(SUM(CASE WHEN kind = 'exit' THEN amount_cents ELSE 0 END), 0) AS TEXT) AS exits
+        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL${period}`).bind(...scope),
       db.prepare(`SELECT id, kind, amount_cents, description, payment_method, platform, created_at, paid_at
-        FROM cash_movements WHERE company_id = ?${period}
+        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL${period}
         ORDER BY ${orders[sort]} LIMIT ? OFFSET ?`).bind(...scope, pageSize + 1, (page - 1) * pageSize),
       db.prepare(`SELECT DISTINCT strftime('%Y', ${date}, '-3 hours') AS year
-        FROM cash_movements WHERE company_id = ? ORDER BY year DESC`).bind(companyId)
+        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL ORDER BY year DESC`).bind(companyId)
     ]);
     return json({ companyId, totals: totals.results[0], movements: history.results.slice(0, pageSize),
       hasMore: history.results.length > pageSize, years: years.results.map(row => row.year) });
@@ -502,14 +548,22 @@ async function handleCashFlow(request, db, route, company) {
   let platform = null;
   let items = null;
   let paid = true;
+  let customerId = null;
   if (route === 'cash-checkout') {
     kind = 'sale';
     ({ payment, platform, paid } = data);
-    if (!paymentMethods.includes(payment) || !Object.hasOwn(defaultPlatformRates, platform) || typeof paid !== 'boolean' ||
+    if (!(paymentMethods.includes(payment) || (!paid && payment === null)) || !Object.hasOwn(defaultPlatformRates, platform) || typeof paid !== 'boolean' ||
         !Array.isArray(data.items) || !data.items.length || data.items.length > 100 ||
         !data.items.every(item => item && /^(recipe|combo):[0-9a-f-]{36}$/.test(item.key) &&
           Number.isInteger(item.units) && item.units >= 1 && item.units <= 1000) ||
         new Set(data.items.map(item => item.key)).size !== data.items.length) return problem('Confira os itens e a forma de pagamento.');
+    if (!paid) {
+      if (typeof data.customerId !== 'string' || !/^[0-9a-f-]{36}$/.test(data.customerId) ||
+          !await db.prepare('SELECT id FROM customers WHERE company_id = ? AND id = ?').bind(companyId, data.customerId).first()) {
+        return problem('Selecione um cliente para a venda a prazo.');
+      }
+      customerId = data.customerId;
+    }
     const catalog = await (await handleSales({ method: 'GET' }, db, 'sales-catalog', company)).json()
       .catch(() => null);
     if (!catalog?.recipes) return problem('Não foi possível consultar os preços.', 500);
@@ -537,10 +591,10 @@ async function handleCashFlow(request, db, route, company) {
     return problem('Informe uma descrição e um valor maior que zero.');
   }
   await db.prepare(`INSERT INTO cash_movements
-    (company_id, id, kind, amount_cents, description, payment_method, platform, items, paid_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
+    (company_id, id, kind, amount_cents, description, payment_method, platform, items, customer_id, paid_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
     ON CONFLICT(company_id, id) DO NOTHING`
-  ).bind(companyId, data.id, kind, amount, description, payment, platform, items, paid ? 1 : 0).run();
+  ).bind(companyId, data.id, kind, amount, description, payment, platform, items, customerId, paid ? 1 : 0).run();
   return json({ id: data.id }, 201);
 }
 
@@ -571,6 +625,7 @@ async function handle({ request, env, params }) {
     ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
     LIMIT 1
   `).bind(id).first();
+  if (route === 'customers') return handleCustomers(request, db, company);
   if (['cash-flow', 'cash-checkout', 'cash-payment'].includes(route)) return handleCashFlow(request, db, route, company);
   if (route === 'sales-catalog' || route === 'recipe-sale-prices' || route === 'combos') return handleSales(request, db, route, company);
   const recipePhoto = route.match(/^recipes\/([0-9a-f-]{36})\/photo$/);
