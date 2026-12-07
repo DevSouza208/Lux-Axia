@@ -432,6 +432,86 @@ async function handleSales(request, db, route, company) {
   return json({ id: comboId }, id === undefined ? 201 : 200);
 }
 
+
+const paymentMethods = ['pix', 'cash', 'debit', 'credit', 'platform', 'other'];
+
+async function handleCashFlow(request, db, route, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const companyId = company.id;
+  if (request.method === 'GET' && route === 'cash-flow') {
+    const [totals, history] = await db.batch([
+      db.prepare(`SELECT
+        CAST(COALESCE(SUM(CASE WHEN kind <> 'exit' AND paid_at IS NOT NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS entries,
+        CAST(COALESCE(SUM(CASE WHEN kind = 'exit' THEN amount_cents ELSE 0 END), 0) AS TEXT) AS exits,
+        CAST(COALESCE(SUM(CASE WHEN paid_at IS NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS pending
+        FROM cash_movements WHERE company_id = ?`).bind(companyId),
+      db.prepare(`SELECT id, kind, amount_cents, description, payment_method, platform, created_at, paid_at
+        FROM cash_movements WHERE company_id = ?
+        ORDER BY paid_at IS NULL DESC, COALESCE(paid_at, created_at) DESC, id DESC LIMIT 100`).bind(companyId)
+    ]);
+    return json({ companyId, totals: totals.results[0], movements: history.results });
+  }
+  if (request.method !== 'POST') return problem('Método inválido.', 405);
+  const data = await bodyOf(request);
+  if (data?.companyId !== companyId) return problem('A empresa ativa mudou. Abra a seção de novo.', 409);
+  if (typeof data.id !== 'string' || !/^[0-9a-f-]{36}$/.test(data.id)) return problem('Lançamento inválido.');
+  if (route === 'cash-payment') {
+    const result = await db.prepare(`UPDATE cash_movements SET paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP)
+      WHERE company_id = ? AND id = ? AND kind = 'sale'`).bind(companyId, data.id).run();
+    return result.meta.changes ? json({ ok: true }) : problem('Venda não encontrada.', 404);
+  }
+  const existing = await db.prepare('SELECT id FROM cash_movements WHERE company_id = ? AND id = ?').bind(companyId, data.id).first();
+  if (existing) return json({ id: existing.id });
+
+  let amount = data.amount;
+  let description = typeof data.description === 'string' ? data.description.trim() : '';
+  let kind = data.kind;
+  let payment = null;
+  let platform = null;
+  let items = null;
+  let paid = true;
+  if (route === 'cash-checkout') {
+    kind = 'sale';
+    ({ payment, platform, paid } = data);
+    if (!paymentMethods.includes(payment) || !Object.hasOwn(defaultPlatformRates, platform) || typeof paid !== 'boolean' ||
+        !Array.isArray(data.items) || !data.items.length || data.items.length > 100 ||
+        !data.items.every(item => item && /^(recipe|combo):[0-9a-f-]{36}$/.test(item.key) &&
+          Number.isInteger(item.units) && item.units >= 1 && item.units <= 1000) ||
+        new Set(data.items.map(item => item.key)).size !== data.items.length) return problem('Confira os itens e a forma de pagamento.');
+    const catalog = await (await handleSales({ method: 'GET' }, db, 'sales-catalog', company)).json()
+      .catch(() => null);
+    if (!catalog?.recipes) return problem('Não foi possível consultar os preços.', 500);
+    const products = new Map([
+      ...catalog.recipes.map(item => ['recipe:' + item.id, item]),
+      ...catalog.combos.map(item => ['combo:' + item.id, item])
+    ]);
+    const lines = [];
+    let total = 0n;
+    for (const line of data.items) {
+      const item = products.get(line.key);
+      const price = item?.prices?.[platform];
+      if (!Number.isSafeInteger(price) || price < 0) return problem('Um item ficou indisponível. Reabra o Caixa.', 409);
+      lines.push({ ...line, name: item.name, unitPriceCents: price });
+      total += BigInt(price) * BigInt(line.units);
+    }
+    if (total.toString() !== String(amount) || total > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return problem('O total mudou. Reabra o Caixa e confira os preços.', 409);
+    }
+    amount = Number(total);
+    description = lines.map(line => line.units + '× ' + line.name).join(', ');
+    items = JSON.stringify(lines);
+  } else if (!['entry', 'exit'].includes(kind) || !description || description.length > 160 ||
+             !Number.isSafeInteger(amount) || amount < 1 || amount > 999999999999) {
+    return problem('Informe uma descrição e um valor maior que zero.');
+  }
+  await db.prepare(`INSERT INTO cash_movements
+    (company_id, id, kind, amount_cents, description, payment_method, platform, items, paid_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
+    ON CONFLICT(company_id, id) DO NOTHING`
+  ).bind(companyId, data.id, kind, amount, description, payment, platform, items, paid ? 1 : 0).run();
+  return json({ id: data.id }, 201);
+}
+
 async function handle({ request, env, params }) {
   const route = (Array.isArray(params.path) ? params.path : [params.path]).join('/');
   const method = request.method;
@@ -459,6 +539,7 @@ async function handle({ request, env, params }) {
     ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
     LIMIT 1
   `).bind(id).first();
+  if (['cash-flow', 'cash-checkout', 'cash-payment'].includes(route)) return handleCashFlow(request, db, route, company);
   if (route === 'sales-catalog' || route === 'recipe-sale-prices' || route === 'combos') return handleSales(request, db, route, company);
   const recipePhoto = route.match(/^recipes\/([0-9a-f-]{36})\/photo$/);
   if (recipePhoto) return handleCatalogPhoto(request, env, company, 'recipes', recipePhoto[1]);
