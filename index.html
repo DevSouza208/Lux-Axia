@@ -492,7 +492,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 #image-crop canvas{display:block;width:min(100%,48dvh);aspect-ratio:1;justify-self:center;background:var(--field);border:1px solid var(--line);border-radius:8px}
 #image-crop label{display:grid;grid-template-columns:8.5rem minmax(0,1fr);align-items:center;font-size:.85rem}
 #image-crop input[type=range]{width:100%;padding:0;height:auto;accent-color:var(--accent)}
-.image-crop-actions{display:flex;justify-content:flex-end;gap:8px}
+.image-crop-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .image-crop-actions button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
 #image-crop-apply{background:#087e60;color:white}
 #image-crop-apply:disabled{opacity:.5;cursor:default}
@@ -1015,11 +1015,12 @@ html[data-theme] body{background:var(--workspace-bg)}
   <form method="dialog">
     <h2 id="image-crop-title">Recortar imagem</h2>
     <canvas id="image-crop-preview" width="360" height="360" role="img" aria-label="Prévia do recorte quadrado"></canvas>
-    <label>Zoom <input id="image-crop-zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+    <label>Zoom <input id="image-crop-zoom" type="range" min="0.1" max="3" step="any" value="1"></label>
     <label>Posição horizontal <input id="image-crop-x" type="range" min="0" max="1" step="0.01" value="0.5"></label>
     <label>Posição vertical <input id="image-crop-y" type="range" min="0" max="1" step="0.01" value="0.5"></label>
     <p id="image-crop-status" role="status" hidden></p>
     <div class="image-crop-actions">
+      <button id="image-crop-fit" type="button" disabled>Encaixar inteira</button>
       <button value="cancel">Cancelar</button>
       <button id="image-crop-apply" value="apply">Usar recorte</button>
     </div>
@@ -1033,6 +1034,7 @@ const cropPreview = get('image-crop-preview');
 const cropZoom = get('image-crop-zoom');
 const cropX = get('image-crop-x');
 const cropY = get('image-crop-y');
+const cropFit = get('image-crop-fit');
 const cropApply = get('image-crop-apply');
 const cropStatus = get('image-crop-status');
 
@@ -1043,17 +1045,29 @@ async function cropSquareImage(file) {
   let ready = false;
   const controls = [cropZoom, cropX, cropY];
   const draw = (canvas, ctx) => {
-    const side = Math.min(image.naturalWidth, image.naturalHeight) / cropZoom.valueAsNumber;
-    const left = (image.naturalWidth - side) * cropX.valueAsNumber;
-    const top = (image.naturalHeight - side) * cropY.valueAsNumber;
+    const scale = canvas.width * cropZoom.valueAsNumber / Math.min(image.naturalWidth, image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    const left = (canvas.width - width) * cropX.valueAsNumber;
+    const top = (canvas.height - height) * cropY.valueAsNumber;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, left, top, side, side, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, left, top, width, height);
   };
   const preview = () => {
     if (ready) draw(cropPreview, context);
   };
 
+  const fitZoom = () => Math.min(image.naturalWidth, image.naturalHeight) / Math.max(image.naturalWidth, image.naturalHeight);
+  const fit = () => {
+    cropZoom.value = String(fitZoom());
+    cropX.value = cropY.value = '0.5';
+    preview();
+  };
+
+  cropZoom.min = '0.1';
   cropZoom.value = '1';
+  cropFit.disabled = true;
+  cropFit.addEventListener('click', fit);
   cropX.value = cropY.value = '0.5';
   cropApply.disabled = true;
   cropStatus.hidden = true;
@@ -1068,6 +1082,8 @@ async function cropSquareImage(file) {
     image.decode().then(() => {
       if (!cropDialog.open || image.src !== url) return;
       ready = true;
+      cropZoom.min = String(Math.min(0.25, fitZoom() / 2));
+      cropFit.disabled = false;
       preview();
       cropApply.disabled = false;
     }).catch(() => {
@@ -1083,12 +1099,13 @@ async function cropSquareImage(file) {
       Math.min(image.naturalWidth, image.naturalHeight) / cropZoom.valueAsNumber
     )));
     draw(output, output.getContext('2d'));
-    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const type = file.type === 'image/jpeg' && cropZoom.valueAsNumber >= 1 ? 'image/jpeg' : 'image/webp';
     const blob = await new Promise(resolve => output.toBlob(resolve, type, 0.9));
     if (!blob) throw new Error('Não foi possível salvar o recorte.');
     const extension = blob.type === 'image/jpeg' ? '.jpg' : blob.type === 'image/png' ? '.png' : '.webp';
     return new File([blob], file.name.replace(/\\.[^.]+$/, '') + extension, { type: blob.type });
   } finally {
+    cropFit.removeEventListener('click', fit);
     image.removeAttribute('src');
     URL.revokeObjectURL(url);
     for (const control of controls) control.removeEventListener('input', preview);
