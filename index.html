@@ -497,13 +497,36 @@ html[data-theme] body{background:var(--workspace-bg)}
 #image-crop-apply{background:#087e60;color:white}
 #image-crop-apply:disabled{opacity:.5;cursor:default}
 
-.flow-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-bottom:16px}
-.flow-totals>div{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--workspace-surface);color:var(--muted)}
-.flow-totals strong{display:block;margin-top:5px;color:var(--ink)}
-#flow-form{display:grid;gap:12px;align-content:start}
-.flow-movement{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#cash-flow-panel{width:min(100%,960px)}
+#cash-flow-panel .recipe-heading{margin-bottom:14px}
+#cash-flow-title{font-size:clamp(1.5rem,3vw,2.15rem);margin:0;line-height:1.14}
+.flow-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.flow-totals>div{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--workspace-surface);color:var(--muted);font-size:.77rem}
+.flow-totals .flow-balance-card{border-color:color-mix(in srgb,var(--workspace-logo) 34%,var(--line));background:color-mix(in srgb,var(--workspace-logo) 8%,var(--workspace-surface))}
+.flow-totals strong{display:block;margin-top:3px;color:var(--ink);font-size:1.03rem;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.flow-balance-card strong{font-size:1.2rem}
+.flow-layout{display:grid;gap:10px}
+#flow-form{display:grid;grid-template-columns:minmax(90px,.7fr) minmax(0,2fr) minmax(86px,.75fr) auto;gap:8px;align-items:end;padding:12px}
+#flow-form h3{grid-column:1/-1;margin:0 0 2px;font-size:.94rem}
+#flow-form .field{margin:0;min-width:0}
+#flow-form label{font-size:.75rem}
+#flow-form input,#flow-form select,#flow-form .submit{height:38px;min-height:38px;font-size:.84rem;border-radius:8px;padding:0 9px}
+#flow-form .submit{margin:0;padding-inline:13px;background:var(--company-button,#087f5b);color:var(--company-on-button,#fff);box-shadow:none}
+#cash-flow-panel .recipe-summary{padding:12px}
+#cash-flow-panel .recipe-summary h3{font-size:.94rem}
+#flow-status:empty{display:none}
+#flow-history>.cash-empty{margin:8px 0 0;font-size:.84rem}
+.flow-movement{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
+.flow-movement:last-child{border-bottom:0;padding-bottom:0}
 .flow-movement small{color:var(--muted)}
+.flow-movement strong:nth-child(2){font-variant-numeric:tabular-nums}
 .flow-movement button{grid-column:1/-1;justify-self:start}
+@media(max-width:820px){
+  #flow-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #flow-form .field:has(#flow-description){grid-row:2;grid-column:1/-1}
+  #flow-form .submit{grid-column:1/-1;justify-self:end;width:auto}
+}
+@media(max-width:550px){.flow-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #cash-checkout{width:100%;margin-top:14px}
 #checkout-dialog{width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--workspace-surface);color:var(--ink)}
 #checkout-dialog::backdrop{background:#000a}
@@ -837,19 +860,19 @@ html[data-theme] body{background:var(--workspace-bg)}
     <section id="cash-flow-panel" class="recipe-workspace" hidden>
       <div class="recipe-heading"><h2 id="cash-flow-title" tabindex="-1">Fluxo de caixa</h2></div>
       <div class="flow-totals">
+        <div class="flow-balance-card">Saldo atual<strong id="flow-balance">—</strong></div>
         <div>Entradas<strong id="flow-entries">—</strong></div>
         <div>Saídas<strong id="flow-exits">—</strong></div>
-        <div>Saldo atual<strong id="flow-balance">—</strong></div>
         <div>A receber<strong id="flow-pending">—</strong></div>
       </div>
       <p id="flow-status" class="notice" role="status"></p>
-      <div class="recipe-layout">
+      <div class="flow-layout">
         <form id="flow-form" class="recipe-fields">
           <h3>Novo lançamento</h3>
           <div class="field"><label for="flow-kind">Tipo</label><select id="flow-kind"><option value="entry">Entrada</option><option value="exit">Saída</option></select></div>
-          <div class="field"><label for="flow-description">Descrição</label><input id="flow-description" required maxlength="160" placeholder="Ex. Compra de embalagens"></div>
+          <div class="field"><label for="flow-description">Descrição</label><input id="flow-description" required maxlength="160" placeholder="Ex. Venda no balcão"></div>
           <div class="field"><label for="flow-amount">Valor (R$)</label><input id="flow-amount" required inputmode="decimal" placeholder="0,00"></div>
-          <button class="submit" type="submit">Registrar lançamento</button>
+          <button class="submit" type="submit">Registrar</button>
         </form>
         <section class="recipe-summary"><h3>Últimos lançamentos</h3><div id="flow-history"></div></section>
       </div>
