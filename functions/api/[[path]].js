@@ -145,7 +145,7 @@ async function uploadImage(request, env, userId, kind) {
   const column = kind === 'logo' ? 'logo_key' : 'banner_key';
   const old = await db.prepare('SELECT ' + column + ' AS image FROM company_drafts WHERE user_id = ?').bind(userId).first();
   const key = 'companies/' + userId + '/' + kind + '/' + crypto.randomUUID();
-  await env.ASSETS.put(key, blob, { httpMetadata: { contentType } });
+  await env.COMPANY_ASSETS.put(key, blob, { httpMetadata: { contentType } });
   let result;
   try {
     result = await db.prepare(`
@@ -154,14 +154,14 @@ async function uploadImage(request, env, userId, kind) {
       ON CONFLICT(user_id) DO UPDATE SET ${column} = excluded.${column}
     `).bind(userId, key, userId).run();
   } catch (error) {
-    await env.ASSETS.delete(key);
+    await env.COMPANY_ASSETS.delete(key);
     throw error;
   }
   if (!result.meta.changes) {
-    await env.ASSETS.delete(key);
+    await env.COMPANY_ASSETS.delete(key);
     return problem('A primeira empresa já foi criada.', 409);
   }
-  if (old?.image) await env.ASSETS.delete(old.image).catch(() => {});
+  if (old?.image) await env.COMPANY_ASSETS.delete(old.image).catch(() => {});
   return json({ ok: true });
 }
 
@@ -195,7 +195,7 @@ async function handle({ request, env, params }) {
     if (method === 'POST') return company ? problem('A primeira empresa já foi criada.', 409) : uploadImage(request, env, id, route);
     const artwork = company || await db.prepare('SELECT logo_key, banner_key FROM company_drafts WHERE user_id = ?').bind(id).first();
     const key = route === 'logo' ? artwork?.logo_key : artwork?.banner_key;
-    const object = key && await env.ASSETS.get(key);
+    const object = key && await env.COMPANY_ASSETS.get(key);
     if (!object) return problem('Imagem não encontrada.', 404);
     return new Response(object.body, { headers: {
       'Content-Type': object.httpMetadata.contentType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'
