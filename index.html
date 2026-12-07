@@ -455,6 +455,11 @@ html[data-theme] body{background:var(--workspace-bg)}
 .cash-items .product-price-value{font-weight:700;color:var(--workspace-logo)}
 .cash-items .cash-empty{grid-column:1/-1}
 @media(max-width:520px){.cash-items.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@media(min-width:721px){
+  #pricing-grid[data-view=list] .product-details{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr);gap:12px}
+  #pricing-grid[data-view=list] .catalog-price-tags{grid-column:2;grid-row:1;justify-self:end;width:min(100%,470px);margin-top:0}
+}
 </style>
 </head>
 <body>
