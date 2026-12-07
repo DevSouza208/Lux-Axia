@@ -167,7 +167,7 @@ async function uploadImage(request, env, userId, kind) {
 
 
 function productView(row) {
-  return { id: row.id, name: row.name, priceCents: row.price_cents, weightGrams: row.weight_grams, photo: Boolean(row.photo_key) };
+  return { id: row.id, name: row.name, priceCents: row.price_cents, weightGrams: row.weight_grams, category: row.category, photo: Boolean(row.photo_key) };
 }
 
 async function readProductPhoto(request) {
@@ -204,18 +204,20 @@ async function handleProducts({ request, env }, route, company) {
     if (data?.companyId !== company.id) return problem('A empresa ativa mudou. Abra Produtos de novo.', 409);
     const name = typeof data.name === 'string' ? data.name.trim() : '';
     const { id, priceCents, weightGrams } = data;
+    const category = typeof data.category === 'string' ? data.category.trim().replace(/\s+/gu, ' ').normalize('NFC') : null;
+    if (data.category !== undefined && (category === null || category.length > 60)) return problem('Use uma categoria com até 60 caracteres.');
     if (!name || name.length > 100 || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
         !Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 999999999) {
       return problem('Informe um nome, um preço e um peso válidos.');
     }
     if (id !== undefined && (typeof id !== 'string' || id.length > 64)) return problem('Produto inválido.');
     if (id !== undefined) {
-      const result = await db.prepare('UPDATE products SET name = ?, price_cents = ?, weight_grams = ? WHERE id = ? AND company_id = ? RETURNING *')
-        .bind(name, priceCents, weightGrams, id, company.id).first();
+      const result = await db.prepare('UPDATE products SET name = ?, price_cents = ?, weight_grams = ?, category = coalesce(?, category) WHERE id = ? AND company_id = ? RETURNING *')
+        .bind(name, priceCents, weightGrams, category, id, company.id).first();
       return result ? json({ product: productView(result) }) : problem('Produto não encontrado.', 404);
     }
-    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams) VALUES (?, ?, ?, ?, ?) RETURNING *')
-      .bind(crypto.randomUUID(), company.id, name, priceCents, weightGrams).first();
+    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams, category) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+      .bind(crypto.randomUUID(), company.id, name, priceCents, weightGrams, category ?? '').first();
     return json({ product: productView(result) }, 201);
   }
 

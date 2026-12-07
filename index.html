@@ -316,6 +316,32 @@ html[data-theme] body{background:var(--workspace-bg)}
   .product-information .company-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:360px){.product-information .company-fields{grid-template-columns:1fr;gap:0}}
+
+.product-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 15px;margin-bottom:18px}
+.product-toolbar label{display:grid;gap:6px;font-size:.79rem;color:var(--muted)}
+.product-toolbar select{min-width:125px;height:38px;padding:0 12px;background:var(--workspace-surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:.88rem}
+.product-views{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--workspace-surface)}
+.product-views button{display:grid;place-items:center;width:35px;height:30px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer}
+.product-views button[aria-pressed=true]{background:var(--workspace-field);color:var(--workspace-logo)}
+.product-views svg{width:17px;height:17px}
+.product-details .product-category-tag{font-size:.76rem;color:var(--muted)}
+.product-grid[data-view=list]{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.product-grid[data-view=list] .product-card{width:100%;flex-direction:row;align-items:center;gap:12px;padding:8px 12px}
+.product-grid[data-view=list] .product-media{flex:none;width:48px;height:48px;aspect-ratio:auto;border-radius:8px}
+.product-grid[data-view=list] .product-media svg{width:20px;height:20px}
+.product-grid[data-view=list] .product-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.65fr) auto;align-items:center;gap:10px 20px;min-width:0;width:100%;padding:0}
+.product-grid[data-view=list] .product-details .product-price-value{grid-column:3}
+.product-grid[data-view=list] .product-details .product-category-tag{grid-column:2;grid-row:1}
+.product-grid[data-view=list] .add-product{min-height:60px;display:flex;justify-content:flex-start;align-items:center;padding:8px 12px}
+.product-grid[data-view=list] .add-product span{width:39px;height:39px}
+@media(max-width:520px){
+  .product-toolbar select{min-width:0;max-width:100%}
+  .product-toolbar{gap:9px}
+  .product-views{margin-left:0}
+  .product-grid[data-view=list] .product-details{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}
+  .product-grid[data-view=list] .product-details .product-price-value{grid-column:2;grid-row:1}
+  .product-grid[data-view=list] .product-details .product-category-tag{grid-column:1 / -1;grid-row:2}
+}
 </style>
 </head>
 <body>
@@ -418,6 +444,14 @@ html[data-theme] body{background:var(--workspace-bg)}
       <div class="products-heading">
         <h2 id="products-title" tabindex="-1">Produtos</h2>
       </div>
+      <div id="product-toolbar" class="product-toolbar">
+        <label for="product-category-filter">Categoria<select id="product-category-filter"><option value="">Todas</option></select></label>
+        <label for="product-sort">Ordenar por<select id="product-sort"><option value="az">Nome (A–Z)</option><option value="za">Nome (Z–A)</option><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="category">Categoria</option></select></label>
+        <div class="product-views" role="group" aria-label="Visualizar produtos">
+          <button type="button" data-product-view="grid" aria-pressed="true" title="Miniaturas" aria-label="Miniaturas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+          <button type="button" data-product-view="list" aria-pressed="false" title="Lista" aria-label="Lista"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 5h12M8 12h12M8 19h12M4 5h.1M4 12h.1M4 19h.1"/></svg></button>
+        </div>
+      </div>
       <p id="products-status" class="notice" role="status"></p>
       <div id="product-grid" class="product-grid">
         <button type="button" id="new-product" class="add-product"><span aria-hidden="true">+</span><strong>Novo produto</strong></button>
@@ -438,6 +472,7 @@ html[data-theme] body{background:var(--workspace-bg)}
           </div>
           <div class="product-information">
             <div class="field"><label for="product-name">Nome do produto</label><input id="product-name" required maxlength="100" placeholder="Ex. Geladinho de manga"></div>
+            <div class="field"><label for="product-category">Categoria (opcional)</label><input id="product-category" list="product-categories" maxlength="60" placeholder="Ex. Geladinhos"><datalist id="product-categories"></datalist></div>
             <div class="company-fields">
               <div class="field"><label for="product-price">Preço</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
               <div class="field"><label for="product-weight">Peso</label><div class="product-weight"><input id="product-weight" inputmode="decimal" placeholder="120" maxlength="12" required><select id="product-unit" aria-label="Unidade de peso"><option value="g">g</option><option value="kg">kg</option></select></div></div>
@@ -932,30 +967,106 @@ function productCard(product) {
   const title = document.createElement('strong');
   title.textContent = product.name;
   const price = document.createElement('span');
+  price.className = 'product-price-value';
   price.textContent = prices.format(product.priceCents / 100) + ' por ' + productWeight(product.weightGrams);
-  details.append(title, price);
+  details.append(title);
+  if (product.category) {
+    const category = document.createElement('span');
+    category.className = 'product-category-tag';
+    category.textContent = product.category;
+    details.append(category);
+  }
+  details.append(price);
   card.append(media, details);
   card.addEventListener('click', () => openProductForm(product));
   return card;
 }
+
+const categoryFilter = get('product-category-filter');
+const productSort = get('product-sort');
+const productToolbar = get('product-toolbar');
+const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+const orderProducts = {
+  az: (a, b) => collator.compare(a.name, b.name),
+  za: (a, b) => collator.compare(b.name, a.name),
+  'price-asc': (a, b) => a.priceCents - b.priceCents,
+  'price-desc': (a, b) => b.priceCents - a.priceCents,
+  category: (a, b) => Number(!a.category) - Number(!b.category) || collator.compare(a.category, b.category)
+};
+let catalog = [];
+let catalogCompany;
+function categoryKey(value) {
+  return value ? 'category:' + value.toLocaleLowerCase('pt-BR') : 'uncategorized';
+}
+function updateCategoryOptions() {
+  const selected = categoryFilter.value;
+  const categories = new Map();
+  for (const product of catalog) {
+    if (product.category && !categories.has(categoryKey(product.category))) categories.set(categoryKey(product.category), product.category);
+  }
+  const entries = [...categories].sort(([, a], [, b]) => collator.compare(a, b));
+  categoryFilter.replaceChildren(new Option('Todas', ''), ...entries.map(([key, label]) => new Option(label, key)));
+  if (catalog.some(product => !product.category)) categoryFilter.add(new Option('Sem categoria', 'uncategorized'));
+  categoryFilter.value = Array.from(categoryFilter.options).some(option => option.value === selected) ? selected : '';
+  get('product-categories').replaceChildren(...entries.map(([, label]) => new Option(label)));
+}
+function renderProducts() {
+  const filter = categoryFilter.value;
+  const compare = orderProducts[productSort.value] || orderProducts.az;
+  const visible = catalog.filter(product => !filter || categoryKey(product.category) === filter)
+    .sort((a, b) => compare(a, b) || orderProducts.az(a, b));
+  productGrid.replaceChildren(newProduct, ...visible.map(productCard));
+  get('products-status').textContent = filter && !visible.length ? 'Nenhum produto nesta categoria.' : '';
+}
+function setProductView(mode) {
+  const view = mode === 'list' ? 'list' : 'grid';
+  productGrid.dataset.view = view;
+  for (const button of productToolbar.querySelectorAll('[data-product-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.productView === view));
+  }
+}
+try {
+  setProductView(localStorage.getItem('axia-products-view'));
+  const sort = localStorage.getItem('axia-products-sort');
+  if (Object.hasOwn(orderProducts, sort)) productSort.value = sort;
+} catch {}
+productToolbar.addEventListener('click', event => {
+  const button = event.target.closest('[data-product-view]');
+  if (!button) return;
+  setProductView(button.dataset.productView);
+  try { localStorage.setItem('axia-products-view', button.dataset.productView); } catch {}
+});
+categoryFilter.addEventListener('change', renderProducts);
+productSort.addEventListener('change', () => {
+  renderProducts();
+  try { localStorage.setItem('axia-products-sort', productSort.value); } catch {}
+});
+
 async function loadProducts() {
   const status = get('products-status');
   const generation = ++productLoad;
   const companyId = activeCompany?.id;
+  if (catalogCompany !== companyId) {
+    catalogCompany = companyId;
+    catalog = [];
+    categoryFilter.value = '';
+    updateCategoryOptions();
+  }
   productGrid.replaceChildren(newProduct);
   status.textContent = 'Carregando…';
   try {
     const result = await api('products');
     if (generation !== productLoad || productPanel.hidden || result.companyId !== companyId) return;
-    productGrid.replaceChildren(newProduct, ...result.products.map(productCard));
-    status.textContent = '';
+    catalog = result.products;
+    updateCategoryOptions();
+    renderProducts();
   } catch (error) {
     if (generation === productLoad && !productPanel.hidden) status.textContent = error.message;
   }
 }
 function closeProductForm() {
   productForm.hidden = true;
-  productGrid.hidden = false;
+  productGrid.hidden = productToolbar.hidden = false;
   setProductPhotoPreview();
 }
 function openProductForm(product) {
@@ -963,13 +1074,14 @@ function openProductForm(product) {
   editingProduct = product;
   get('product-form-title').textContent = product ? 'Editar produto' : 'Novo produto';
   get('product-name').value = product?.name || '';
+  get('product-category').value = product?.category || '';
   get('product-price').value = product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '';
   const inKg = product?.weightGrams >= 1000;
   get('product-unit').value = inKg ? 'kg' : 'g';
   get('product-weight').value = product ? String(inKg ? product.weightGrams / 1000 : product.weightGrams).replace('.', ',') : '';
   productPhoto.value = '';
   get('product-form-status').textContent = '';
-  productGrid.hidden = true;
+  productGrid.hidden = productToolbar.hidden = true;
   setProductPhotoPreview(product?.photo ? '/api/products/' + encodeURIComponent(product.id) + '/photo' : '');
   get('products-status').textContent = '';
   productForm.hidden = false;
@@ -1014,6 +1126,7 @@ productForm.addEventListener('submit', async event => {
   if (productSaving || !activeCompany) return;
   const status = get('product-form-status');
   const name = get('product-name').value.trim();
+  const category = get('product-category').value;
   const priceCents = decimalInteger(get('product-price').value, 2);
   const weightGrams = decimalInteger(get('product-weight').value, get('product-unit').value === 'kg' ? 3 : 0);
   const photo = productPhoto.files[0];
@@ -1033,7 +1146,7 @@ productForm.addEventListener('submit', async event => {
   status.textContent = 'Salvando…';
   let saved;
   try {
-    const result = await send('products', { id: editingProduct?.id, companyId, name, priceCents, weightGrams });
+    const result = await send('products', { id: editingProduct?.id, companyId, name, category, priceCents, weightGrams });
     saved = result.product;
     editingProduct = saved;
     if (photo) {
