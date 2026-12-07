@@ -276,8 +276,6 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-form{width:min(100%,555px);background:var(--workspace-surface);border:1px solid var(--line);border-radius:13px;padding:clamp(16px,3vw,24px)}
 .product-form h3{margin:0 0 18px}
 .product-form .product-actions{justify-content:flex-end;margin-top:15px}
-.product-quantity{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
-.product-quantity select{padding-inline:10px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit}
 #product-photo{padding:9px;height:auto;min-height:49px}
 @media(max-width:720px){.company-empty .company-main:has(.products-panel:not([hidden])){padding-top:72px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-details{padding:10px}}
 
@@ -342,6 +340,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   .product-grid[data-view=list] .product-details .product-price-value{grid-column:2;grid-row:1}
   .product-grid[data-view=list] .product-details .product-category-tag{grid-column:1 / -1;grid-row:2}
 }
+.product-measure select{width:100%;height:49px;padding:0 10px;border:1px solid var(--line);border-radius:11px;background:var(--field);color:var(--ink);font:inherit}
 </style>
 </head>
 <body>
@@ -475,7 +474,11 @@ html[data-theme] body{background:var(--workspace-bg)}
             <div class="field"><label for="product-category">Categoria (opcional)</label><input id="product-category" list="product-categories" maxlength="60" placeholder="Ex. Geladinhos"><datalist id="product-categories"></datalist></div>
             <div class="company-fields">
               <div class="field"><label for="product-price">Preço</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
-              <div class="field"><label for="product-quantity">Quantidade</label><div class="product-quantity"><input id="product-quantity" inputmode="decimal" placeholder="1" maxlength="12" required><select id="product-unit" aria-label="Unidade de medida"><optgroup label="Contagem e embalagem"><option value="un">un.</option><option value="par">Par</option><option value="duzia">Dúzia</option><option value="pacote">Pacote</option><option value="caixa">Caixa</option></optgroup><optgroup label="Peso"><option value="g">g</option><option value="kg">kg</option></optgroup><optgroup label="Volume"><option value="ml">ml</option><option value="L">L</option></optgroup><optgroup label="Comprimento e área"><option value="cm">cm</option><option value="m">m</option><option value="m2">m²</option></optgroup></select></div></div>
+              <div class="field"><label for="product-quantity">Quantidade</label><input id="product-quantity" inputmode="decimal" placeholder="1" maxlength="12" required></div>
+            </div>
+            <div class="company-fields product-measure">
+              <div class="field"><label for="product-measure">Tipo de medida</label><select id="product-measure"><option value="count">Contagem e embalagem</option><option value="weight">Peso</option><option value="volume">Volume</option><option value="size">Comprimento e área</option></select></div>
+              <div class="field"><label for="product-unit">Unidade</label><select id="product-unit"><option value="un">un.</option></select></div>
             </div>
             <p id="product-form-status" class="notice" role="status"></p>
             <div class="product-actions"><button type="submit" class="submit">Salvar produto</button></div>
@@ -935,6 +938,24 @@ const photoPreview = get('product-photo-preview');
 let previewUrl;
 const prices = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const grams = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+const productMeasure = get('product-measure');
+const productUnit = get('product-unit');
+const measureOptions = {
+  count: [['un', 'un.'], ['par', 'Par'], ['duzia', 'Dúzia'], ['pacote', 'Pacote'], ['caixa', 'Caixa']],
+  weight: [['g', 'g'], ['kg', 'kg']],
+  volume: [['ml', 'ml'], ['L', 'L']],
+  size: [['cm', 'cm'], ['m', 'm'], ['m2', 'm²']]
+};
+function updateMeasureUnits(preferred) {
+  const options = measureOptions[productMeasure.value];
+  productUnit.replaceChildren(...options.map(([unit, label]) => new Option(label, unit)));
+  if (options.some(([unit]) => unit === preferred)) productUnit.value = preferred;
+}
+function selectMeasureUnit(unit) {
+  productMeasure.value = Object.keys(measureOptions).find(group => measureOptions[group].some(([value]) => value === unit)) || 'count';
+  updateMeasureUnits(unit);
+}
+productMeasure.addEventListener('change', () => updateMeasureUnits());
 let editingProduct = null;
 let productSaving = false;
 let productLoad = 0;
@@ -1083,7 +1104,7 @@ function openProductForm(product) {
   get('product-category').value = product?.category || '';
   get('product-price').value = product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '';
   const unit = product?.unit || 'un';
-  get('product-unit').value = unit;
+  selectMeasureUnit(unit);
   get('product-quantity').value = product ? String(product.quantityBase / 10 ** quantityDecimals(unit)).replace('.', ',') : '';
   productPhoto.value = '';
   get('product-form-status').textContent = '';
