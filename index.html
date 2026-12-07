@@ -578,6 +578,26 @@ html[data-theme] body{background:var(--workspace-bg)}
 .flow-movement[data-kind=pending]::before{background:#d9a64b}
 .flow-movement:last-child{padding-bottom:9px}
 #flow-pages:not([hidden]){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;font-size:.8rem;margin-top:8px}
+
+#cash-flow-panel .flow-totals{grid-template-columns:repeat(3,minmax(0,1fr))}
+.customer-layout{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,1.8fr);gap:12px;align-items:start}
+.customer-rows{display:grid;gap:6px;margin-top:10px}
+.customer-rows button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);text-align:left;font:inherit;font-size:.85rem;cursor:pointer;overflow-wrap:anywhere}
+.customer-rows button[aria-pressed=true]{border-color:var(--workspace-logo)}
+.customer-rows small,.customer-contact{display:block;color:var(--muted);margin-top:3px}
+.customer-debt-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#customers-panel .recipe-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#customers-panel .recipe-heading .submit{width:auto;padding-inline:12px;min-height:38px}
+#customer-form-dialog,#customer-paid-dialog{width:min(390px,calc(100% - 32px));max-height:calc(100dvh - 24px);padding:16px;border:1px solid var(--workspace-edge);border-radius:14px;background:var(--workspace-surface);color:var(--workspace-text)}
+#customer-form-dialog::backdrop,#customer-paid-dialog::backdrop{background:#000a}
+#customer-form-dialog h2,#customer-paid-dialog h2{font-size:1.2rem;margin:0 0 10px}
+#customer-form-dialog form,#customer-paid-dialog form{display:grid;gap:8px}
+#customer-form-dialog .field{margin:0}
+#customer-form-dialog .submit,#customer-paid-dialog .submit{font-size:.85rem;min-height:37px}
+#checkout-deferred select{width:100%;min-height:38px;background:var(--workspace-field);color:var(--workspace-text);border:1px solid var(--workspace-edge);border-radius:8px;padding-inline:7px}
+#checkout-deferred .customer-debt-actions{margin-top:8px}
+@media(max-width:650px){.customer-layout{grid-template-columns:1fr}}
+@media(max-width:470px){#cash-flow-panel .flow-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -623,6 +643,7 @@ html[data-theme] body{background:var(--workspace-bg)}
       <button type="button" data-section="combos" title="Combos" aria-label="Combos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="10" height="10" rx="2"/><rect x="11" y="10" width="10" height="10" rx="2"/></svg><span class="sidebar-label">Combos</span></button>
       <button type="button" data-section="cash" title="Caixa" aria-label="Caixa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l2 5v6H2v-6l2-5Zm2 0V4h12v5M2 14h20m-12 3h4"/></svg><span class="sidebar-label">Caixa</span></button>
       <button type="button" data-section="cash-flow" title="Fluxo de caixa" aria-label="Fluxo de caixa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span class="sidebar-label">Fluxo de caixa</span></button>
+      <button type="button" data-section="customers" title="Clientes" aria-label="Clientes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-14a3 3 0 0 1 0 6m1 2a4 4 0 0 1 3 4v2"/></svg><span class="sidebar-label">Clientes</span></button>
     </nav>
     <div class="company-sidebar-footer">
       <button id="sidebar-collapse" type="button" title="Recolher menu" aria-label="Recolher menu" aria-controls="company-navigation" aria-expanded="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 7-5 5 5 5m7-10-5 5 5 5"/></svg><span class="sidebar-label">Recolher menu</span></button>
@@ -889,7 +910,6 @@ html[data-theme] body{background:var(--workspace-bg)}
         <div class="flow-balance-card"><span id="flow-balance-label">Saldo atual</span><strong id="flow-balance">—</strong></div>
         <div>Entradas<strong id="flow-entries">—</strong></div>
         <div>Saídas<strong id="flow-exits">—</strong></div>
-        <div>A receber<strong id="flow-pending">—</strong></div>
       </div>
       <p id="flow-status" class="notice" role="status"></p>
       <div class="flow-layout">
@@ -916,6 +936,22 @@ html[data-theme] body{background:var(--workspace-bg)}
         </nav></section>
       </div>
     </section>
+
+    <section id="customers-panel" class="recipe-workspace" hidden aria-labelledby="customers-title">
+      <div class="recipe-heading"><h2 id="customers-title" tabindex="-1">Clientes</h2><button id="customers-new" type="button" class="submit">Novo cliente</button></div>
+      <p id="customers-status" class="notice" role="status"></p>
+      <div class="customer-layout">
+        <section class="recipe-fields">
+          <div class="field"><label for="customers-search">Buscar cliente</label><input type="search" id="customers-search" placeholder="Nome ou telefone"></div>
+          <div class="customer-rows" id="customers-list"></div>
+        </section>
+        <section class="recipe-summary" aria-labelledby="customer-name">
+          <h3 id="customer-name">Selecione um cliente</h3>
+          <p class="customer-contact" id="customer-contact" hidden></p>
+          <div id="customer-debts"></div>
+        </section>
+      </div>
+    </section>
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
 </main>
@@ -933,6 +969,7 @@ html[data-theme] body{background:var(--workspace-bg)}
       <li><button type="button" data-method="credit">Cartão de crédito</button></li>
       <li><button type="button" data-method="platform">Pela plataforma</button></li>
       <li><button type="button" data-method="other">Outro</button></li>
+      <li><button type="button" data-method="later">Pagar depois</button></li>
     </ul>
   </section>
   <section id="checkout-confirm" aria-labelledby="checkout-confirm-title" hidden>
@@ -943,11 +980,36 @@ html[data-theme] body{background:var(--workspace-bg)}
       <button type="button" data-paid="no"><strong>Não</strong><span>Registrar como pendente</span></button>
     </div>
   </section>
+
+  <section id="checkout-deferred" aria-labelledby="checkout-deferred-title" hidden>
+    <h3 id="checkout-deferred-title" tabindex="-1">Pagar depois</h3>
+    <div class="field"><label for="checkout-customer">Cliente</label><select id="checkout-customer"></select></div>
+    <div class="customer-debt-actions"><button type="button" class="text-button" id="checkout-new-customer">Novo cliente</button><button type="button" class="submit" id="checkout-save-debt" disabled>Registrar dívida</button></div>
+  </section>
   <p id="checkout-status" class="notice" role="status"></p>
   <footer>
     <button id="checkout-back" class="text-button" type="button" hidden>Trocar método</button>
     <button id="checkout-cancel" class="text-button" type="button">Cancelar</button>
   </footer>
+</dialog>
+
+<dialog id="customer-form-dialog" aria-labelledby="customer-form-title">
+  <form id="customer-form">
+    <h2 id="customer-form-title">Novo cliente</h2>
+    <div class="field"><label for="customer-first">Nome</label><input id="customer-first" autocomplete="given-name" maxlength="80" required></div>
+    <div class="field"><label for="customer-last">Sobrenome</label><input id="customer-last" autocomplete="family-name" maxlength="80" required></div>
+    <div class="field"><label for="customer-phone">Telefone com DDD</label><input id="customer-phone" type="tel" autocomplete="tel" maxlength="32" required></div>
+    <p id="customer-form-status" class="notice" role="status"></p>
+    <div class="image-crop-actions"><button type="button" id="customer-form-cancel">Cancelar</button><button type="submit" class="submit">Salvar cliente</button></div>
+  </form>
+</dialog>
+<dialog id="customer-paid-dialog" aria-labelledby="customer-paid-title">
+  <form id="customer-paid-form">
+    <h2 id="customer-paid-title">Esse pagamento realmente foi realizado?</h2>
+    <p id="customer-paid-detail"></p>
+    <p id="customer-paid-status" class="notice" role="status"></p>
+    <div class="image-crop-actions"><button type="button" id="customer-paid-cancel">Cancelar</button><button type="submit" class="submit">Sim, confirmar</button></div>
+  </form>
 </dialog>
 <dialog id="image-crop" aria-labelledby="image-crop-title">
   <form method="dialog">
@@ -1460,6 +1522,11 @@ function showCompanySection(button) {
     showCashFlow();
     return;
   }
+  if (button.dataset.section === 'customers') {
+    setCompanyMenu(false);
+    showCustomers();
+    return;
+  }
   const initial = button.dataset.section === '0';
   get('home-title').textContent = initial ? 'Em construção' : button.textContent.trim();
   get('home-status').hidden = initial;
@@ -1504,7 +1571,7 @@ function updateCompanyPicker(company) {
   }
 }
 function showCompanyPane(id) {
-  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel','cash-flow-panel']) get(pane).hidden = pane !== id;
+  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel','cash-flow-panel','customers-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
   companyPicker.open = false;
@@ -2702,12 +2769,11 @@ async function loadCashFlow() {
     get('flow-page-number').textContent = 'Página ' + flowPage;
     get('flow-previous').disabled = flowPage === 1;
     get('flow-next').disabled = !data.hasMore;
-    const { entries, exits, pending } = data.totals;
+    const { entries, exits } = data.totals;
     const balance = BigInt(entries) - BigInt(exits);
     get('flow-entries').textContent = formatSaleCents(entries);
     get('flow-exits').textContent = formatSaleCents(exits);
     get('flow-balance').textContent = balance < 0n ? '−' + formatSaleCents(-balance) : formatSaleCents(balance);
-    get('flow-pending').textContent = formatSaleCents(pending);
     get('flow-history').replaceChildren(...(data.movements.length ? data.movements.map(movement => {
       const row = document.createElement('article');
       row.className = 'flow-movement';
@@ -2722,23 +2788,6 @@ async function loadCashFlow() {
       const type = movement.kind === 'exit' ? 'Saída' : movement.kind === 'entry' ? 'Entrada' : movement.paid_at ? 'Venda paga' : 'Pagamento pendente';
       meta.textContent = [type, platformLabels[movement.platform], method, movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'))].filter(Boolean).join(' · ');
       row.append(label, amount, meta);
-      if (!movement.paid_at) {
-        const confirm = document.createElement('button');
-        confirm.type = 'button';
-        confirm.className = 'text-button';
-        confirm.textContent = 'Marcar como pago';
-        confirm.addEventListener('click', async () => {
-          confirm.disabled = true;
-          try {
-            await send('cash-payment', { companyId, id: movement.id });
-            if (!flowPanel.hidden && companyId === activeCompany?.id) await loadCashFlow();
-          } catch (error) {
-            if (!flowPanel.hidden && companyId === activeCompany?.id) status.textContent = error.message;
-            confirm.disabled = false;
-          }
-        });
-        row.append(confirm);
-      }
       return row;
     }) : [emptyCashMessage(query.get('year') ? 'Nenhum lançamento neste período.' : 'Nenhum lançamento ainda.')]));
     status.textContent = '';
@@ -2754,7 +2803,7 @@ function showCashFlow() {
   flowMonth.value = '';
   flowSort.value = 'recent';
   get('flow-pages').hidden = true;
-  for (const id of ['flow-entries', 'flow-exits', 'flow-balance', 'flow-pending']) get(id).textContent = '—';
+  for (const id of ['flow-entries', 'flow-exits', 'flow-balance']) get(id).textContent = '—';
   get('flow-history').replaceChildren();
   flowForm.reset();
   get('cash-flow-title').focus();
@@ -2789,13 +2838,239 @@ flowForm.addEventListener('submit', async event => {
   }
 });
 
-function showCheckoutStep(method = '') {
+
+const customersPanel = get('customers-panel');
+const customersSearch = get('customers-search');
+const customersStatus = get('customers-status');
+const customerFormDialog = get('customer-form-dialog');
+const customerForm = get('customer-form');
+const paidDialog = get('customer-paid-dialog');
+const paidForm = get('customer-paid-form');
+const checkoutDeferred = get('checkout-deferred');
+const checkoutCustomer = get('checkout-customer');
+const checkoutSaveDebt = get('checkout-save-debt');
+let customerDirectory;
+let selectedCustomer;
+let customerViewGeneration = 0;
+let checkoutCustomerGeneration = 0;
+let customerSource;
+let customerRequest;
+let debtToPay;
+
+function customerName(customer) {
+  return customer.first_name + ' ' + customer.last_name;
+}
+
+function renderCustomers() {
+  const query = cashSearchKey(customersSearch.value);
+  const rows = (customerDirectory?.customers || []).filter(customer => {
+    const name = cashSearchKey(customerName(customer));
+    const phone = customer.phone.replace(/\D/g, '');
+    return name.includes(query) || (/\d/.test(query) && phone.includes(query.replace(/\D/g, '')));
+  }).map(customer => ({ id: customer.id, name: customerName(customer), phone: customer.phone, pending: customer.pending }));
+  if (!query && customerDirectory?.legacy.count) {
+    rows.push({ id: 'legacy', name: 'Vendas sem cliente', pending: customerDirectory.legacy.pending });
+  }
+  get('customers-list').replaceChildren(...(rows.length ? rows.map(row => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(row.id === selectedCustomer));
+    const identity = document.createElement('span');
+    identity.textContent = row.name;
+    if (row.phone) {
+      const phone = document.createElement('small');
+      phone.textContent = row.phone;
+      identity.append(phone);
+    }
+    const pending = document.createElement('strong');
+    pending.textContent = formatSaleCents(row.pending);
+    pending.title = 'Total em aberto';
+    button.append(identity, pending);
+    button.addEventListener('click', () => showCustomer(row.id));
+    return button;
+  }) : [emptyCashMessage(query ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado.')]));
+}
+
+async function showCustomer(id) {
+  const generation = ++customerViewGeneration;
+  const companyId = activeCompany?.id;
+  selectedCustomer = id;
+  renderCustomers();
+  const heading = get('customer-name');
+  const contact = get('customer-contact');
+  const debts = get('customer-debts');
+  contact.hidden = true;
+  debts.replaceChildren();
+  heading.textContent = id ? 'Carregando…' : 'Selecione um cliente';
+  if (!id) return;
+  try {
+    const data = await api('customers?id=' + encodeURIComponent(id));
+    if (customersPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId || generation !== customerViewGeneration) return;
+    heading.textContent = data.customer ? customerName(data.customer) : 'Vendas sem cliente';
+    contact.textContent = data.customer?.phone || '';
+    contact.hidden = !data.customer;
+    debts.replaceChildren(...(data.debts.length ? data.debts.map(debt => {
+      const row = document.createElement('article');
+      row.className = 'flow-movement';
+      row.dataset.kind = debt.paid_at ? 'entry' : 'pending';
+      const label = document.createElement('strong');
+      label.textContent = debt.description;
+      const amount = document.createElement('strong');
+      amount.textContent = formatSaleCents(debt.amount_cents);
+      const meta = document.createElement('small');
+      const stamp = debt.paid_at || debt.created_at;
+      meta.textContent = (debt.paid_at ? 'Pago em ' : 'Em aberto desde ') + movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'));
+      row.append(label, amount, meta);
+      if (!debt.paid_at) {
+        const paid = document.createElement('button');
+        paid.type = 'button';
+        paid.className = 'text-button';
+        paid.textContent = 'Marcar como pago';
+        paid.addEventListener('click', () => {
+          debtToPay = { id: debt.id, companyId, customerId: id };
+          get('customer-paid-detail').textContent = formatSaleCents(debt.amount_cents) + ' · ' + debt.description;
+          get('customer-paid-status').textContent = '';
+          paidDialog.showModal();
+        });
+        row.append(paid);
+      }
+      return row;
+    }) : [emptyCashMessage('Nenhuma dívida registrada.')]));
+  } catch (error) {
+    if (generation === customerViewGeneration && !customersPanel.hidden) heading.textContent = error.message;
+  }
+}
+
+async function refreshCustomers(id) {
+  const companyId = activeCompany?.id;
+  const generation = ++customerViewGeneration;
+  customersStatus.textContent = 'Carregando…';
+  try {
+    const data = await api('customers');
+    if (customersPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId || generation !== customerViewGeneration) return;
+    customerDirectory = data;
+    customersStatus.textContent = '';
+    await showCustomer(id === 'legacy' && !data.legacy.count ? null : id);
+  } catch (error) {
+    if (!customersPanel.hidden && generation === customerViewGeneration) customersStatus.textContent = error.message;
+  }
+}
+
+function showCustomers() {
+  showCompanyPane('customers-panel');
+  selectedCustomer = customerDirectory = null;
+  get('customers-list').replaceChildren();
+  get('customer-debts').replaceChildren();
+  get('customer-contact').hidden = true;
+  get('customer-name').textContent = 'Selecione um cliente';
+  customersSearch.value = '';
+  get('customers-title').focus();
+  refreshCustomers(null);
+}
+customersSearch.addEventListener('input', renderCustomers);
+
+async function loadCheckoutCustomers(id = '') {
+  const generation = ++checkoutCustomerGeneration;
+  const companyId = activeCompany?.id;
+  checkoutCustomer.disabled = true;
+  checkoutSaveDebt.disabled = true;
+  checkoutCustomer.replaceChildren(new Option('Carregando…', ''));
+  try {
+    const data = await api('customers');
+    if (generation !== checkoutCustomerGeneration || !checkout.open || checkoutDeferred.hidden || data.companyId !== companyId || companyId !== activeCompany?.id) return;
+    checkoutCustomer.replaceChildren(new Option('Selecione um cliente', ''), ...data.customers.map(customer =>
+      new Option(customerName(customer) + ' · ' + customer.phone, customer.id)));
+    checkoutCustomer.value = id;
+  } catch (error) {
+    if (generation === checkoutCustomerGeneration && checkout.open && !checkoutDeferred.hidden) get('checkout-status').textContent = error.message;
+  } finally {
+    if (generation === checkoutCustomerGeneration) {
+      checkoutCustomer.disabled = false;
+      checkoutSaveDebt.disabled = !checkoutCustomer.value;
+    }
+  }
+}
+checkoutCustomer.addEventListener('change', () => { checkoutSaveDebt.disabled = !checkoutCustomer.value; });
+checkoutSaveDebt.addEventListener('click', () => {
+  if (checkoutCustomer.value) registerCheckout(false, checkoutCustomer.value);
+});
+
+function openCustomerForm(source) {
+  customerSource = source;
+  customerForm.reset();
+  get('customer-form-status').textContent = '';
+  customerFormDialog.showModal();
+}
+get('customers-new').addEventListener('click', () => openCustomerForm('directory'));
+get('checkout-new-customer').addEventListener('click', () => openCustomerForm('checkout'));
+
+for (const [dialog, id] of [[customerFormDialog, 'customer-form-cancel'], [paidDialog, 'customer-paid-cancel']]) {
+  const cancel = get(id);
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (cancel.disabled) event.preventDefault(); });
+}
+
+customerForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = event.submitter;
+  if (submit.disabled) return;
+  const cancel = get('customer-form-cancel');
+  const status = get('customer-form-status');
+  const data = { companyId: activeCompany?.id, firstName: get('customer-first').value.trim(),
+    lastName: get('customer-last').value.trim(), phone: get('customer-phone').value.trim() };
+  const signature = JSON.stringify(data);
+  if (customerRequest?.signature !== signature) customerRequest = { signature, id: crypto.randomUUID() };
+  submit.disabled = cancel.disabled = true;
+  status.textContent = 'Salvando…';
+  try {
+    const result = await send('customers', { ...data, id: customerRequest.id });
+    customerRequest = null;
+    customerFormDialog.close();
+    if (result.companyId !== activeCompany?.id) return;
+    if (customerSource === 'checkout') await loadCheckoutCustomers(result.customer.id);
+    else {
+      customersSearch.value = '';
+      await refreshCustomers(result.customer.id);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = cancel.disabled = false;
+  }
+});
+
+paidForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = event.submitter;
+  if (!debtToPay || submit.disabled) return;
+  const cancel = get('customer-paid-cancel');
+  const status = get('customer-paid-status');
+  const { id, companyId, customerId } = debtToPay;
+  submit.disabled = cancel.disabled = true;
+  status.textContent = 'Confirmando…';
+  try {
+    await send('cash-payment', { id, companyId });
+    paidDialog.close();
+    if (!customersPanel.hidden && companyId === activeCompany?.id) await refreshCustomers(customerId);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = cancel.disabled = false;
+  }
+});
+
+function showCheckoutStep(method = '', deferred = method === 'later') {
   selectedCheckoutMethod = method;
+  ++checkoutCustomerGeneration;
   checkoutMethods.hidden = Boolean(method);
-  checkoutConfirm.hidden = !method;
+  checkoutConfirm.hidden = !method || deferred;
+  checkoutDeferred.hidden = !deferred;
   checkoutBack.hidden = !method;
   get('checkout-status').textContent = '';
-  if (method) {
+  if (deferred) {
+    get('checkout-deferred-title').focus();
+    loadCheckoutCustomers();
+  } else if (method) {
     get('checkout-selected-method').textContent = checkoutMethodNames[method];
     get('checkout-confirm-title').focus();
   }
@@ -2818,19 +3093,22 @@ checkoutCancel.addEventListener('click', () => checkout.close());
 checkout.addEventListener('cancel', event => {
   if (checkoutCancel.disabled) event.preventDefault();
 });
-for (const button of checkoutAnswers) button.addEventListener('click', () => registerCheckout(button.dataset.paid === 'yes'));
+for (const button of checkoutAnswers) button.addEventListener('click', () => {
+  if (button.dataset.paid === 'yes') registerCheckout(true);
+  else showCheckoutStep(selectedCheckoutMethod, true);
+});
 
-async function registerCheckout(paid) {
+async function registerCheckout(paid, customerId) {
   if (!selectedCheckoutMethod || checkoutCancel.disabled) return;
   const status = get('checkout-status');
-  const controls = [checkoutCancel, checkoutBack, ...checkoutAnswers];
+  const controls = [checkoutCancel, checkoutBack, checkoutSaveDebt, checkoutCustomer, get('checkout-new-customer'), ...checkoutAnswers];
   const companyId = cashCatalog.companyId;
   const cart = cartForCompany();
   const platform = cashPlatform.value;
   const entries = cashItems().filter(item => cart.has(item.key)).map(item => ({ item, units: cart.get(item.key) }));
   if (!entries.length) return;
   const data = { companyId, platform, amount: cashTotal(entries, platform).toString(),
-    payment: selectedCheckoutMethod, paid,
+    payment: selectedCheckoutMethod === 'later' ? null : selectedCheckoutMethod, paid, customerId,
     items: entries.map(({ item, units }) => ({ key: item.key, units })) };
   const signature = JSON.stringify(data);
   if (checkoutRequest?.signature !== signature) checkoutRequest = { signature, id: crypto.randomUUID() };
@@ -2843,7 +3121,7 @@ async function registerCheckout(paid) {
     checkout.close();
     if (companyId !== activeCompany?.id || cashPanel.hidden) return;
     paintCashCart();
-    get('cash-status').textContent = data.paid ? 'Venda registrada no fluxo de caixa.' : 'Venda registrada com pagamento pendente.';
+    get('cash-status').textContent = data.paid ? 'Venda registrada no fluxo de caixa.' : 'Dívida registrada na ficha do cliente.';
     cashPlatform.focus();
   } catch (error) {
     status.textContent = error.message;
