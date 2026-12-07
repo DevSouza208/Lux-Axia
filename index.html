@@ -567,6 +567,17 @@ html[data-theme] body{background:var(--workspace-bg)}
 [data-theme=light] #workspace[data-company-palette]{--workspace-bg:var(--palette-light-bg);--workspace-surface:var(--palette-light-surface);--workspace-field:var(--palette-light-field);--workspace-edge:var(--palette-light-edge);--workspace-text:var(--palette-light-text);--workspace-muted:var(--palette-light-muted);--workspace-logo:var(--palette-light-accent);}
 #workspace[data-company-palette] .submit{background:var(--company-button);color:var(--company-on-button);box-shadow:none}
 #workspace[data-company-palette] #company-menu-toggle{color:var(--workspace-text)}
+
+.flow-history-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.flow-filters{display:flex;flex-wrap:wrap;gap:6px 10px}
+.flow-filters label{display:grid;gap:3px;font-size:.72rem;color:var(--muted)}
+#cash-flow-panel .flow-filters select{height:32px;padding-inline:8px;font-size:.8rem;border-radius:7px}
+.flow-movement{position:relative;padding-inline-start:12px}
+.flow-movement::before{content:"";position:absolute;inset:10px auto 10px 0;width:3px;min-height:16px;border-radius:3px;background:#3fc18c}
+.flow-movement[data-kind=exit]::before{background:#ed6c73}
+.flow-movement[data-kind=pending]::before{background:#d9a64b}
+.flow-movement:last-child{padding-bottom:9px}
+#flow-pages:not([hidden]){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;font-size:.8rem;margin-top:8px}
 </style>
 </head>
 <body>
@@ -875,7 +886,7 @@ html[data-theme] body{background:var(--workspace-bg)}
     <section id="cash-flow-panel" class="recipe-workspace" hidden>
       <div class="recipe-heading"><h2 id="cash-flow-title" tabindex="-1">Fluxo de caixa</h2></div>
       <div class="flow-totals">
-        <div class="flow-balance-card">Saldo atual<strong id="flow-balance">—</strong></div>
+        <div class="flow-balance-card"><span id="flow-balance-label">Saldo atual</span><strong id="flow-balance">—</strong></div>
         <div>Entradas<strong id="flow-entries">—</strong></div>
         <div>Saídas<strong id="flow-exits">—</strong></div>
         <div>A receber<strong id="flow-pending">—</strong></div>
@@ -889,7 +900,20 @@ html[data-theme] body{background:var(--workspace-bg)}
           <div class="field"><label for="flow-amount">Valor (R$)</label><input id="flow-amount" required inputmode="decimal" placeholder="0,00"></div>
           <button class="submit" type="submit">Registrar</button>
         </form>
-        <section class="recipe-summary"><h3>Últimos lançamentos</h3><div id="flow-history"></div></section>
+        <section class="recipe-summary"><div class="flow-history-heading">
+          <h3>Lançamentos</h3>
+          <div class="flow-filters">
+            <label>Mês<select id="flow-month"><option value="">Todos</option><option value="01">Janeiro</option><option value="02">Fevereiro</option><option value="03">Março</option><option value="04">Abril</option><option value="05">Maio</option><option value="06">Junho</option><option value="07">Julho</option><option value="08">Agosto</option><option value="09">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></label>
+            <label>Ano<select id="flow-year"><option value="">Todos</option></select></label>
+            <label>Ordenar por<select id="flow-sort"><option value="recent">Mais recentes</option><option value="oldest">Mais antigos</option><option value="highest">Maior valor</option><option value="lowest">Menor valor</option></select></label>
+          </div>
+        </div>
+        <div id="flow-history"></div>
+        <nav id="flow-pages" aria-label="Páginas de lançamentos" hidden>
+          <button type="button" class="text-button" id="flow-previous">Anterior</button>
+          <span id="flow-page-number"></span>
+          <button type="button" class="text-button" id="flow-next">Próxima</button>
+        </nav></section>
       </div>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
@@ -2631,7 +2655,33 @@ const checkoutButton = get('cash-checkout');
 let checkoutRequest;
 let ledgerRequest;
 let flowGeneration = 0;
-const movementDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const flowYear = get('flow-year');
+const flowMonth = get('flow-month');
+const flowSort = get('flow-sort');
+const flowTimeZone = 'America/Sao_Paulo';
+const movementDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: flowTimeZone });
+let flowPage = 1;
+
+function currentFlowYear() {
+  return new Intl.DateTimeFormat('pt-BR', { year: 'numeric', timeZone: flowTimeZone }).format(new Date());
+}
+
+function setFlowYears(years, selected = '') {
+  const options = [...new Set([currentFlowYear(), ...years, selected].filter(Boolean))].sort().reverse();
+  flowYear.replaceChildren(new Option('Todos', ''), ...options.map(year => new Option(year, year)));
+  flowYear.value = selected;
+}
+
+for (const filter of [flowYear, flowMonth, flowSort]) filter.addEventListener('change', () => {
+  if (filter === flowYear && !flowYear.value) flowMonth.value = '';
+  if (filter === flowMonth && flowMonth.value && !flowYear.value) flowYear.value = currentFlowYear();
+  flowPage = 1;
+  loadCashFlow();
+});
+for (const [id, delta] of [['flow-previous', -1], ['flow-next', 1]]) get(id).addEventListener('click', () => {
+  flowPage = Math.max(1, flowPage + delta);
+  loadCashFlow();
+});
 
 async function loadCashFlow() {
   const run = ++flowGeneration;
@@ -2639,8 +2689,19 @@ async function loadCashFlow() {
   const status = get('flow-status');
   status.textContent = 'Carregando…';
   try {
-    const data = await api('cash-flow');
+    const query = new URLSearchParams({ year: flowYear.value, month: flowMonth.value, sort: flowSort.value, page: flowPage });
+    const data = await api('cash-flow?' + query);
     if (run !== flowGeneration || flowPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId) return;
+    if (flowPage > 1 && !data.movements.length) {
+      flowPage--;
+      return loadCashFlow();
+    }
+    setFlowYears(data.years || [], query.get('year'));
+    get('flow-balance-label').textContent = query.get('year') ? 'Saldo do período' : 'Saldo atual';
+    get('flow-pages').hidden = flowPage === 1 && !data.hasMore;
+    get('flow-page-number').textContent = 'Página ' + flowPage;
+    get('flow-previous').disabled = flowPage === 1;
+    get('flow-next').disabled = !data.hasMore;
     const { entries, exits, pending } = data.totals;
     const balance = BigInt(entries) - BigInt(exits);
     get('flow-entries').textContent = formatSaleCents(entries);
@@ -2650,6 +2711,7 @@ async function loadCashFlow() {
     get('flow-history').replaceChildren(...(data.movements.length ? data.movements.map(movement => {
       const row = document.createElement('article');
       row.className = 'flow-movement';
+      row.dataset.kind = movement.paid_at ? movement.kind : 'pending';
       const label = document.createElement('strong');
       label.textContent = movement.description;
       const amount = document.createElement('strong');
@@ -2678,7 +2740,7 @@ async function loadCashFlow() {
         row.append(confirm);
       }
       return row;
-    }) : [emptyCashMessage('Nenhum lançamento ainda.')]));
+    }) : [emptyCashMessage(query.get('year') ? 'Nenhum lançamento neste período.' : 'Nenhum lançamento ainda.')]));
     status.textContent = '';
   } catch (error) {
     if (run === flowGeneration && !flowPanel.hidden && companyId === activeCompany?.id) status.textContent = error.message;
@@ -2687,6 +2749,11 @@ async function loadCashFlow() {
 
 function showCashFlow() {
   showCompanyPane('cash-flow-panel');
+  flowPage = 1;
+  setFlowYears([]);
+  flowMonth.value = '';
+  flowSort.value = 'recent';
+  get('flow-pages').hidden = true;
   for (const id of ['flow-entries', 'flow-exits', 'flow-balance', 'flow-pending']) get(id).textContent = '—';
   get('flow-history').replaceChildren();
   flowForm.reset();
@@ -2713,6 +2780,7 @@ flowForm.addEventListener('submit', async event => {
     ledgerRequest = null;
     if (flowPanel.hidden || companyId !== activeCompany?.id) return;
     flowForm.reset();
+    flowPage = 1;
     await loadCashFlow();
   } catch (error) {
     if (!flowPanel.hidden && companyId === activeCompany?.id) status.textContent = error.message;
