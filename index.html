@@ -143,11 +143,12 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
 #draft-status:not(:empty){margin-bottom:12px}
 button:disabled{opacity:.65;cursor:wait}
 @media(max-width:720px){.company-shell{min-height:100dvh;border:0;border-radius:0}.company-fields{grid-template-columns:1fr;gap:0}}
-.company-shell.company-empty{min-height:calc(100dvh - clamp(24px,6dvh,64px));display:flex;flex-direction:column}
+body:has(#workspace.company-empty:not([hidden])){display:block;padding:0}
+.company-shell.company-empty{display:flex;flex-direction:column;width:100%;min-height:100dvh;border:0;border-radius:0;background:var(--workspace-bg)}
+.company-empty .company-top{background:var(--workspace-surface)}
 .company-empty .company-main{flex:1;display:grid;place-items:center}
 .company-empty #home-title{margin:0;text-align:center}
 .company-empty #home-title:focus{outline:none}
-@media(max-width:720px){.company-shell.company-empty{min-height:100dvh}}
 
 /* Neutral surfaces give the company form a quieter hierarchy than the login. */
 :root{--workspace-bg:#191b1d;--workspace-surface:#232629;--workspace-field:#2a2e31;--workspace-edge:#42474b;--workspace-text:#f5f5f4;--workspace-muted:#b8bec1;--workspace-logo:#83d7b1}
