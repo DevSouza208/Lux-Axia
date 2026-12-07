@@ -143,6 +143,11 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
 #draft-status:not(:empty){margin-bottom:12px}
 button:disabled{opacity:.65;cursor:wait}
 @media(max-width:720px){.company-shell{min-height:100dvh;border:0;border-radius:0}.company-fields{grid-template-columns:1fr;gap:0}}
+.company-shell.company-empty{min-height:calc(100dvh - clamp(24px,6dvh,64px));display:flex;flex-direction:column}
+.company-empty .company-main{flex:1;display:grid;place-items:center}
+.company-empty #home-title{margin:0;text-align:center}
+.company-empty #home-title:focus{outline:none}
+@media(max-width:720px){.company-shell.company-empty{min-height:100dvh}}
 </style>
 </head>
 <body>
@@ -199,8 +204,7 @@ button:disabled{opacity:.65;cursor:wait}
       </form>
     </section>
     <section id="company-home" aria-labelledby="home-title" hidden>
-      <h2 id="home-title">Minha empresa</h2>
-      <div id="home-preview" class="company-preview"></div>
+      <h2 id="home-title">Em construção</h2>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
@@ -366,11 +370,11 @@ function showWorkspace(state) {
   get('workspace').hidden = !state.signedIn;
   if (!state.signedIn) return;
   const company = state.company;
+  get('workspace').classList.toggle('company-empty', Boolean(company));
   get('onboarding').hidden = Boolean(company);
   get('company-home').hidden = !company;
   workspaceStatus.textContent = '';
   if (company) {
-    paintCompany(get('home-preview'), company);
     get('home-title').tabIndex = -1;
     get('home-title').focus();
     return;
