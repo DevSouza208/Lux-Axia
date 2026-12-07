@@ -496,6 +496,22 @@ html[data-theme] body{background:var(--workspace-bg)}
 .image-crop-actions button{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
 #image-crop-apply{background:#087e60;color:white}
 #image-crop-apply:disabled{opacity:.5;cursor:default}
+
+.flow-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-bottom:16px}
+.flow-totals>div{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--workspace-surface);color:var(--muted)}
+.flow-totals strong{display:block;margin-top:5px;color:var(--ink)}
+#flow-form{display:grid;gap:12px;align-content:start}
+.flow-movement{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.flow-movement small{color:var(--muted)}
+.flow-movement button{grid-column:1/-1;justify-self:start}
+#cash-checkout{width:100%;margin-top:14px}
+#checkout-dialog{width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--workspace-surface);color:var(--ink)}
+#checkout-dialog::backdrop{background:#000a}
+#checkout-form{display:grid;gap:12px}
+#checkout-form h2,#checkout-form p{margin:0}
+#checkout-form fieldset{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+#checkout-form fieldset label{display:inline-flex;align-items:center;gap:5px;margin-inline-end:12px}
+#checkout-form input[type=radio]{width:auto;min-height:0;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -540,6 +556,7 @@ html[data-theme] body{background:var(--workspace-bg)}
       <button type="button" data-section="3" title="Precificação" aria-label="Precificação"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span class="sidebar-label">Precificação</span></button>
       <button type="button" data-section="combos" title="Combos" aria-label="Combos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="10" height="10" rx="2"/><rect x="11" y="10" width="10" height="10" rx="2"/></svg><span class="sidebar-label">Combos</span></button>
       <button type="button" data-section="cash" title="Caixa" aria-label="Caixa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l2 5v6H2v-6l2-5Zm2 0V4h12v5M2 14h20m-12 3h4"/></svg><span class="sidebar-label">Caixa</span></button>
+      <button type="button" data-section="cash-flow" title="Fluxo de caixa" aria-label="Fluxo de caixa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span class="sidebar-label">Fluxo de caixa</span></button>
     </nav>
     <div class="company-sidebar-footer">
       <button id="sidebar-collapse" type="button" title="Recolher menu" aria-label="Recolher menu" aria-controls="company-navigation" aria-expanded="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 7-5 5 5 5m7-10-5 5 5 5"/></svg><span class="sidebar-label">Recolher menu</span></button>
@@ -772,12 +789,46 @@ html[data-theme] body{background:var(--workspace-bg)}
           <div class="cash-cart-heading"><h3 id="cash-cart-title">Carrinho</h3><button type="button" id="cash-clear" class="text-button" disabled>Limpar</button></div>
           <div id="cash-lines"></div>
           <div class="cash-total"><strong>Total a cobrar</strong><output id="cash-total" aria-live="polite">R$ 0,00</output></div>
+          <button type="button" class="submit" id="cash-checkout" disabled>Finalizar venda</button>
         </aside>
+      </div>
+    </section>
+    <section id="cash-flow-panel" class="recipe-workspace" hidden>
+      <div class="recipe-heading"><h2 id="cash-flow-title" tabindex="-1">Fluxo de caixa</h2></div>
+      <div class="flow-totals">
+        <div>Entradas<strong id="flow-entries">—</strong></div>
+        <div>Saídas<strong id="flow-exits">—</strong></div>
+        <div>Saldo atual<strong id="flow-balance">—</strong></div>
+        <div>A receber<strong id="flow-pending">—</strong></div>
+      </div>
+      <p id="flow-status" class="notice" role="status"></p>
+      <div class="recipe-layout">
+        <form id="flow-form" class="recipe-fields">
+          <h3>Novo lançamento</h3>
+          <div class="field"><label for="flow-kind">Tipo</label><select id="flow-kind"><option value="entry">Entrada</option><option value="exit">Saída</option></select></div>
+          <div class="field"><label for="flow-description">Descrição</label><input id="flow-description" required maxlength="160" placeholder="Ex. Compra de embalagens"></div>
+          <div class="field"><label for="flow-amount">Valor (R$)</label><input id="flow-amount" required inputmode="decimal" placeholder="0,00"></div>
+          <button class="submit" type="submit">Registrar lançamento</button>
+        </form>
+        <section class="recipe-summary"><h3>Últimos lançamentos</h3><div id="flow-history"></div></section>
       </div>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
 </main>
+<dialog id="checkout-dialog" aria-labelledby="checkout-title">
+  <form id="checkout-form">
+    <h2 id="checkout-title">Finalizar venda</h2>
+    <p>Total a cobrar <strong id="checkout-total"></strong></p>
+    <div class="field"><label for="checkout-method">Forma de pagamento</label><select required id="checkout-method"><option value="">Selecione</option><option value="pix">Pix</option><option value="cash">Dinheiro</option><option value="debit">Cartão de débito</option><option value="credit">Cartão de crédito</option><option value="platform">Pela plataforma</option><option value="other">Outro</option></select></div>
+    <fieldset><legend>O pagamento já foi feito?</legend>
+      <label><input type="radio" required name="paid" value="yes"> Sim</label>
+      <label><input type="radio" required name="paid" value="no"> Não</label>
+    </fieldset>
+    <p id="checkout-status" class="notice" role="status"></p>
+    <div class="image-crop-actions"><button id="checkout-cancel" type="button">Cancelar</button><button class="submit" type="submit">Registrar venda</button></div>
+  </form>
+</dialog>
 <dialog id="image-crop" aria-labelledby="image-crop-title">
   <form method="dialog">
     <h2 id="image-crop-title">Recortar imagem</h2>
@@ -1197,6 +1248,11 @@ function showCompanySection(button) {
     else showCash();
     return;
   }
+  if (button.dataset.section === 'cash-flow') {
+    setCompanyMenu(false);
+    showCashFlow();
+    return;
+  }
   const initial = button.dataset.section === '0';
   get('home-title').textContent = initial ? 'Em construção' : button.textContent.trim();
   get('home-status').hidden = initial;
@@ -1240,7 +1296,7 @@ function updateCompanyPicker(company) {
   }
 }
 function showCompanyPane(id) {
-  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel']) get(pane).hidden = pane !== id;
+  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel','cash-flow-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
   companyPicker.open = false;
@@ -2337,6 +2393,7 @@ function paintCashCart() {
   cashLines.replaceChildren(...(rows.length ? rows : [emptyCashMessage('Adicione um produto ou combo.')]));
   get('cash-total').textContent = formatSaleCents(cashTotal(entries, platform));
   get('cash-clear').disabled = !entries.length;
+  get('cash-checkout').disabled = !entries.length;
 }
 async function showCash() {
   showCompanyPane('cash-panel');
@@ -2371,6 +2428,149 @@ get('cash-clear').addEventListener('click', () => {
   cartForCompany().clear();
   paintCashCart();
   cashPlatform.focus();
+});
+
+
+const flowPanel = get('cash-flow-panel');
+const flowForm = get('flow-form');
+const checkout = get('checkout-dialog');
+const checkoutForm = get('checkout-form');
+const checkoutMethod = get('checkout-method');
+const checkoutButton = get('cash-checkout');
+let checkoutRequest;
+let ledgerRequest;
+let flowGeneration = 0;
+const movementDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+async function loadCashFlow() {
+  const run = ++flowGeneration;
+  const companyId = activeCompany?.id;
+  const status = get('flow-status');
+  status.textContent = 'Carregando…';
+  try {
+    const data = await api('cash-flow');
+    if (run !== flowGeneration || flowPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId) return;
+    const { entries, exits, pending } = data.totals;
+    const balance = BigInt(entries) - BigInt(exits);
+    get('flow-entries').textContent = formatSaleCents(entries);
+    get('flow-exits').textContent = formatSaleCents(exits);
+    get('flow-balance').textContent = balance < 0n ? '−' + formatSaleCents(-balance) : formatSaleCents(balance);
+    get('flow-pending').textContent = formatSaleCents(pending);
+    get('flow-history').replaceChildren(...(data.movements.length ? data.movements.map(movement => {
+      const row = document.createElement('article');
+      row.className = 'flow-movement';
+      const label = document.createElement('strong');
+      label.textContent = movement.description;
+      const amount = document.createElement('strong');
+      amount.textContent = (movement.kind === 'exit' ? '− ' : '') + formatSaleCents(movement.amount_cents);
+      const meta = document.createElement('small');
+      const stamp = movement.paid_at || movement.created_at;
+      const method = [...checkoutMethod.options].find(option => option.value === movement.payment_method)?.textContent;
+      const type = movement.kind === 'exit' ? 'Saída' : movement.kind === 'entry' ? 'Entrada' : movement.paid_at ? 'Venda paga' : 'Pagamento pendente';
+      meta.textContent = [type, platformLabels[movement.platform], method, movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'))].filter(Boolean).join(' · ');
+      row.append(label, amount, meta);
+      if (!movement.paid_at) {
+        const confirm = document.createElement('button');
+        confirm.type = 'button';
+        confirm.className = 'text-button';
+        confirm.textContent = 'Marcar como pago';
+        confirm.addEventListener('click', async () => {
+          confirm.disabled = true;
+          try {
+            await send('cash-payment', { companyId, id: movement.id });
+            if (!flowPanel.hidden && companyId === activeCompany?.id) await loadCashFlow();
+          } catch (error) {
+            if (!flowPanel.hidden && companyId === activeCompany?.id) status.textContent = error.message;
+            confirm.disabled = false;
+          }
+        });
+        row.append(confirm);
+      }
+      return row;
+    }) : [emptyCashMessage('Nenhum lançamento ainda.')]));
+    status.textContent = '';
+  } catch (error) {
+    if (run === flowGeneration && !flowPanel.hidden && companyId === activeCompany?.id) status.textContent = error.message;
+  }
+}
+
+function showCashFlow() {
+  showCompanyPane('cash-flow-panel');
+  for (const id of ['flow-entries', 'flow-exits', 'flow-balance', 'flow-pending']) get(id).textContent = '—';
+  get('flow-history').replaceChildren();
+  flowForm.reset();
+  get('cash-flow-title').focus();
+  loadCashFlow();
+}
+
+flowForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = get('flow-status');
+  const button = event.submitter;
+  const companyId = activeCompany?.id;
+  const data = { companyId, kind: get('flow-kind').value, description: get('flow-description').value.trim(),
+    amount: decimalInteger(get('flow-amount').value, 2) };
+  if (!data.description || !Number.isSafeInteger(data.amount) || data.amount < 1) {
+    status.textContent = 'Informe uma descrição e um valor maior que zero.';
+    return;
+  }
+  const signature = JSON.stringify(data);
+  if (ledgerRequest?.signature !== signature) ledgerRequest = { signature, id: crypto.randomUUID() };
+  button.disabled = true;
+  try {
+    await send('cash-flow', { ...data, id: ledgerRequest.id });
+    ledgerRequest = null;
+    if (flowPanel.hidden || companyId !== activeCompany?.id) return;
+    flowForm.reset();
+    await loadCashFlow();
+  } catch (error) {
+    if (!flowPanel.hidden && companyId === activeCompany?.id) status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+checkoutButton.addEventListener('click', () => {
+  checkoutForm.reset();
+  get('checkout-status').textContent = '';
+  get('checkout-total').textContent = get('cash-total').textContent;
+  checkout.showModal();
+});
+get('checkout-cancel').addEventListener('click', () => checkout.close());
+checkout.addEventListener('cancel', event => {
+  if (get('checkout-cancel').disabled) event.preventDefault();
+});
+checkoutForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = get('checkout-status');
+  const cancel = get('checkout-cancel');
+  const submit = event.submitter;
+  const companyId = cashCatalog.companyId;
+  const cart = cartForCompany();
+  const platform = cashPlatform.value;
+  const entries = cashItems().filter(item => cart.has(item.key)).map(item => ({ item, units: cart.get(item.key) }));
+  if (!entries.length) return;
+  const data = { companyId, platform, amount: cashTotal(entries, platform).toString(),
+    payment: checkoutMethod.value, paid: new FormData(checkoutForm).get('paid') === 'yes',
+    items: entries.map(({ item, units }) => ({ key: item.key, units })) };
+  const signature = JSON.stringify(data);
+  if (checkoutRequest?.signature !== signature) checkoutRequest = { signature, id: crypto.randomUUID() };
+  cancel.disabled = submit.disabled = true;
+  status.textContent = 'Registrando…';
+  try {
+    await send('cash-checkout', { ...data, id: checkoutRequest.id });
+    cart.clear();
+    checkoutRequest = null;
+    checkout.close();
+    if (companyId !== activeCompany?.id || cashPanel.hidden) return;
+    paintCashCart();
+    get('cash-status').textContent = data.paid ? 'Venda registrada no fluxo de caixa.' : 'Venda registrada com pagamento pendente.';
+    cashPlatform.focus();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    cancel.disabled = submit.disabled = false;
+  }
 });
 
 const catalogViewButtons = [
