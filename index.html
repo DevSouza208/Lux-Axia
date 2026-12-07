@@ -18,7 +18,7 @@
 
 
 .panel{position:relative;display:grid;align-items:center;padding:84px 60px 58px}.theme{position:absolute;top:25px;right:26px;width:43px;height:43px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer;display:grid;place-items:center}
-h2{font-size:clamp(2rem,4vw,2.8rem);letter-spacing:-.062em;line-height:1.02;margin:0 0 10px}.intro{color:var(--muted);line-height:1.5;margin:0 0 31px}.field{display:grid;gap:8px;margin-bottom:19px}label{font-size:.88rem;font-weight:650}.input{position:relative}input:not([type=checkbox]){width:100%;height:49px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}input::placeholder{color:var(--muted)}#password{padding-right:82px}
+h2{font-size:clamp(2rem,4vw,2.8rem);letter-spacing:-.062em;line-height:1.02;margin:0 0 10px}.intro{color:var(--muted);line-height:1.5;margin:0 0 31px}.field{display:grid;gap:8px;margin-bottom:19px}label{font-size:.88rem;font-weight:650}.input{position:relative}input:not([type=checkbox]){width:100%;height:49px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}input::placeholder{color:var(--muted)}#password,#new-password{padding-right:82px}
 button{font:inherit}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.show{position:absolute;right:6px;top:4px;bottom:4px;padding:0 8px}.text-button{border:0;background:transparent;color:var(--accent);cursor:pointer;font-size:.86rem;font-weight:650}.text-button:hover{text-decoration:underline}.options{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end;margin:1px 0 23px}.options button{padding:0;min-height:25px}
 .submit{border:0;border-radius:10px;background:var(--button);color:var(--on);height:50px;width:100%;font-weight:750;cursor:pointer}.submit:hover{filter:brightness(.94)}.footer{text-align:center;color:var(--muted);font-size:.9rem;margin:23px 0 0}.footer button{padding:5px}.notice{color:var(--muted);font-size:.85rem;line-height:1.45;margin:12px 0 0}.notice:empty,[hidden]{display:none!important}
 @media(max-width:720px){body{display:block;padding:0;background:var(--panel)}.shell{position:relative;display:block;min-height:100svh;border-radius:0;box-shadow:none}.hero{min-height:235px;padding:26px 27px 28px;gap:38px}.hero h1{font-size:clamp(2.45rem,10vw,3.4rem);max-width:10ch;margin-bottom:9px}.hero p{font-size:.86rem}.panel{position:static;padding:36px 27px 45px}.theme{top:26px;right:23px;border-color:currentColor;color:var(--paper-ink);z-index:2}.intro{margin-bottom:25px}}
@@ -139,9 +139,9 @@ input:not([type=checkbox]):focus{border-color:var(--accent)}
       <h2 id="title">Bem-vindo de volta.</h2>
       <p class="intro" id="intro">Entre para acessar suas lojas.</p>
       <form id="auth">
-        <div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></div>
-        <div class="field" id="password-field"><label for="password">Senha</label><div class="input"><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha" required><button class="text-button show" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Mostrar</button></div></div>
-        <div class="field" id="confirm-field" hidden><label for="confirm-password">Confirme sua senha</label><input id="confirm-password" type="password" autocomplete="new-password" placeholder="Repita sua senha" disabled></div>
+        <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" placeholder="voce@exemplo.com" required></div>
+        <div class="field" id="password-field"><label id="password-label" for="password">Senha</label><div class="input"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Sua senha" required><input id="new-password" name="new-password" type="password" autocomplete="new-password" placeholder="Sua senha" hidden disabled><button class="text-button show" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Mostrar</button></div></div>
+        <div class="field" id="confirm-field" hidden><label for="confirm-password">Confirme sua senha</label><input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" placeholder="Repita sua senha" disabled></div>
         <div class="options" id="options"><button class="text-button" id="forgot" type="button">Esqueci minha senha</button></div>
         <button type="submit" class="submit" id="submit">Entrar</button>
         <p class="notice" id="notice" role="status"></p>
@@ -165,7 +165,9 @@ theme.addEventListener('click', () => {
   setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
   try { localStorage.setItem('axia-theme', root.dataset.theme); } catch {}
 });
-const password = get('password');
+const loginPassword = get('password');
+const signupPassword = get('new-password');
+let password = loginPassword;
 const confirmation = get('confirm-password');
 const toggle = get('toggle-password');
 function showPassword(show) {
@@ -192,16 +194,22 @@ function setMode(next) {
   confirmation.required = registering;
   confirmation.value = '';
   confirmation.setCustomValidity('');
-  password.required = next !== 'recover';
-  password.autocomplete = next === 'register' ? 'new-password' : 'current-password';
-  password.value = '';
   showPassword(false);
+  for (const field of [loginPassword, signupPassword]) field.value = '';
+  password = registering ? signupPassword : loginPassword;
+  for (const field of [loginPassword, signupPassword]) {
+    const active = field === password && next !== 'recover';
+    field.hidden = field.disabled = !active;
+    field.required = active;
+  }
+  get('password-label').htmlFor = password.id;
+  toggle.setAttribute('aria-controls', password.id);
   get('notice').textContent = '';
   get('email').focus();
 }
 get('switch-mode').addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
 get('forgot').addEventListener('click', () => setMode('recover'));
-for (const field of [password, confirmation]) {
+for (const field of [signupPassword, confirmation]) {
   field.addEventListener('input', () => confirmation.setCustomValidity(''));
 }
 get('auth').addEventListener('submit', event => {
