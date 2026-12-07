@@ -6,12 +6,13 @@
 <meta name="color-scheme" content="dark light">
 <title>Lux.Axia · ἀξία · Acesso</title>
 <style>
-:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color-scheme:dark;--page:#141918;--panel:#212927;--field:#293230;--ink:#f5f7f3;--muted:#b0bdb7;--line:#52605a;--accent:#78dab1;--button:#78dab1;--on:#10231b;--paper:#f3f5ef;--paper-ink:#1b2420;--brand-accent:#087455}
-[data-theme=light]{color-scheme:light;--page:#ebefea;--panel:#fff;--field:#f5f7f3;--ink:#1b2420;--muted:#52635b;--line:#aab9af;--accent:#086849;--button:#087f5b;--on:#fff;--paper:#202a26;--paper-ink:#f5f7f3;--brand-accent:#78dab1}
+:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color-scheme:dark;--page:#141918;--panel:#212927;--field:#293230;--ink:#f5f7f3;--muted:#b0bdb7;--line:#52605a;--accent:#78dab1;--button:#78dab1;--on:#10231b;--paper:#f3f5ef;--paper-ink:#1b2420;--brand-accent:#087455;--brand-background:#f7faf7;--brand-border:#cbded3}
+[data-theme=light]{color-scheme:light;--page:#ebefea;--panel:#fff;--field:#f5f7f3;--ink:#1b2420;--muted:#52635b;--line:#aab9af;--accent:#086849;--button:#087f5b;--on:#fff;--paper:#202a26;--paper-ink:#f5f7f3;--brand-accent:#78dab1;--brand-background:#2a3530;--brand-border:#455a50}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);min-height:100svh;display:grid;place-items:center;padding:32px}
 .shell{width:min(100%,1040px);min-height:645px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border-radius:25px;background:var(--panel);box-shadow:0 20px 65px #080e0b32}
 .hero{position:relative;isolation:isolate;background:var(--paper);color:var(--paper-ink);border-bottom-right-radius:88px;padding:44px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
-.wordmark{display:inline-flex;align-items:center;gap:12px;width:fit-content}.wordmark img{width:54px;height:44px;object-fit:contain}.brand-name{display:block;font-size:1.62rem;line-height:1;letter-spacing:-.055em;font-weight:750}.brand-name strong{color:var(--brand-accent)}.brand-sub{display:block;margin-top:5px;font-size:.73rem;font-weight:650;color:var(--paper-ink);opacity:.79;letter-spacing:.055em}
+.wordmark{display:inline-flex;align-items:center;gap:12px;width:fit-content;max-width:100%;padding:10px 14px;border:1px solid var(--brand-border);border-radius:14px;background:var(--brand-background)}
+@media(max-width:360px){.wordmark{gap:8px;padding-inline:10px}}.wordmark img{width:54px;height:44px;object-fit:contain}.brand-name{display:block;font-size:1.62rem;line-height:1;letter-spacing:-.055em;font-weight:750}.brand-name strong{color:var(--brand-accent)}.brand-sub{display:block;margin-top:5px;font-size:.73rem;font-weight:650;color:var(--paper-ink);opacity:.79;letter-spacing:.055em}
 .hero h1{font-size:clamp(2.7rem,5vw,4.8rem);line-height:.95;letter-spacing:-.085em;margin:0 0 19px;font-weight:720;max-width:6.5ch}.hero p{font-size:.96rem;line-height:1.55;max-width:31ch;margin:0;opacity:.82}
 .art{position:absolute;z-index:-1;inset:12% -26% auto auto;width:88%;aspect-ratio:1;opacity:.58;transform:rotate(-24deg);pointer-events:none}
 .art i{position:absolute;inset:var(--inset);border:1px solid #4c9a79;border-radius:26% 48% 40% 50%}
