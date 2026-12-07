@@ -165,6 +165,93 @@ async function uploadImage(request, env, userId, kind) {
   return json({ ok: true });
 }
 
+
+function productView(row) {
+  return { id: row.id, name: row.name, priceCents: row.price_cents, weightGrams: row.weight_grams, photo: Boolean(row.photo_key) };
+}
+
+async function readProductPhoto(request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks = [];
+  let length = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > maxImage) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const file = new Blob(chunks);
+  const type = imageType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  return type ? { file, type } : null;
+}
+
+async function handleProducts({ request, env }, route, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const method = request.method;
+  const db = env.DB;
+  if (route === 'products') {
+    if (method === 'GET') {
+      const rows = await db.prepare('SELECT * FROM products WHERE company_id = ? ORDER BY name COLLATE NOCASE, id')
+        .bind(company.id).all();
+      return json({ companyId: company.id, products: rows.results.map(productView) });
+    }
+    const data = await bodyOf(request);
+    if (data?.companyId !== company.id) return problem('A empresa ativa mudou. Abra Produtos de novo.', 409);
+    const name = typeof data.name === 'string' ? data.name.trim() : '';
+    const { id, priceCents, weightGrams } = data;
+    if (!name || name.length > 100 || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
+        !Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 999999999) {
+      return problem('Informe um nome, um preço e um peso válidos.');
+    }
+    if (id !== undefined && (typeof id !== 'string' || id.length > 64)) return problem('Produto inválido.');
+    if (id !== undefined) {
+      const result = await db.prepare('UPDATE products SET name = ?, price_cents = ?, weight_grams = ? WHERE id = ? AND company_id = ? RETURNING *')
+        .bind(name, priceCents, weightGrams, id, company.id).first();
+      return result ? json({ product: productView(result) }) : problem('Produto não encontrado.', 404);
+    }
+    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams) VALUES (?, ?, ?, ?, ?) RETURNING *')
+      .bind(crypto.randomUUID(), company.id, name, priceCents, weightGrams).first();
+    return json({ product: productView(result) }, 201);
+  }
+
+  const match = route.match(/^products\/([0-9a-f-]{36})\/photo$/);
+  if (!match) return problem('Página não encontrada.', 404);
+  const id = match[1];
+  const product = await db.prepare('SELECT * FROM products WHERE id = ? AND company_id = ?').bind(id, company.id).first();
+  if (!product) return problem('Produto não encontrado.', 404);
+  if (method === 'GET') {
+    const object = product.photo_key && await env.COMPANY_ASSETS.get(product.photo_key);
+    if (!object) return problem('Imagem não encontrada.', 404);
+    return new Response(object.body, { headers: {
+      'Content-Type': object.httpMetadata.contentType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'
+    } });
+  }
+  if (request.headers.get('X-Axia-Company') !== company.id) return problem('A empresa ativa mudou. Abra Produtos de novo.', 409);
+  const photo = await readProductPhoto(request);
+  if (!photo) return problem('Use uma imagem JPG, PNG ou WebP de até 3 MB.');
+  const key = 'products/' + company.id + '/' + id + '/' + crypto.randomUUID();
+  await env.COMPANY_ASSETS.put(key, photo.file, { httpMetadata: { contentType: photo.type } });
+  let updated;
+  try {
+    updated = await db.prepare('UPDATE products SET photo_key = ? WHERE id = ? AND company_id = ? AND photo_key IS ? RETURNING *')
+      .bind(key, id, company.id, product.photo_key).first();
+  } catch (error) {
+    await env.COMPANY_ASSETS.delete(key).catch(() => {});
+    throw error;
+  }
+  if (!updated) {
+    await env.COMPANY_ASSETS.delete(key).catch(() => {});
+    return problem('A foto mudou durante o envio. Tente novamente.', 409);
+  }
+  if (product.photo_key) await env.COMPANY_ASSETS.delete(product.photo_key).catch(() => {});
+  return json({ product: productView(updated) });
+}
+
 async function handle({ request, env, params }) {
   const route = (Array.isArray(params.path) ? params.path : [params.path]).join('/');
   const method = request.method;
@@ -192,6 +279,7 @@ async function handle({ request, env, params }) {
     ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
     LIMIT 1
   `).bind(id).first();
+  if (route === 'products' || route.startsWith('products/')) return handleProducts({ request, env }, route, company);
   if (method === 'GET' && route === 'companies') {
     const rows = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id').bind(id).all();
     return json({ companies: rows.results.map(companyView), activeId: company?.id || null });

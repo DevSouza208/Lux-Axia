@@ -257,6 +257,29 @@ html[data-theme] body{background:var(--workspace-bg)}
   .sidebar-collapsed #company-picker summary{padding:5px;justify-content:center}
   .sidebar-collapsed .picker-actions{position:fixed;inset:auto auto 20px 60px;min-width:157px;z-index:6}
 }
+
+.products-panel{width:min(100%,1160px);min-width:0;align-self:start;justify-self:center}
+.products-heading,.product-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.products-heading{margin-bottom:22px}
+.products-heading h2{margin:0}
+.products-panel h2:focus,.products-panel h3:focus{outline:none}
+.products-panel .submit{width:auto;padding-inline:17px;background:#087f5b;color:white;box-shadow:none}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:16px}
+.product-card{display:flex;flex-direction:column;overflow:hidden;text-align:left;cursor:pointer;padding:0;color:var(--ink);border:1px solid var(--line);border-radius:13px;background:var(--workspace-surface)}
+.product-card:hover{border-color:var(--accent)}
+.product-media{position:relative;width:100%;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;color:var(--muted);background:var(--field)}
+.product-media svg{width:28px;height:28px;opacity:.7}
+.product-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.product-details{display:grid;gap:7px;padding:13px;overflow-wrap:anywhere}
+.product-details strong{font-size:.95rem}
+.product-details span{font-size:.85rem;color:var(--muted)}
+.product-form{width:min(100%,555px);background:var(--workspace-surface);border:1px solid var(--line);border-radius:13px;padding:clamp(16px,3vw,24px)}
+.product-form h3{margin:0 0 18px}
+.product-form .product-actions{justify-content:flex-end;margin-top:15px}
+.product-weight{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.product-weight select{padding-inline:10px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit}
+#product-photo{padding:9px;height:auto;min-height:49px}
+@media(max-width:720px){.company-empty .company-main:has(.products-panel:not([hidden])){padding-top:72px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-details{padding:10px}}
 </style>
 </head>
 <body>
@@ -353,6 +376,25 @@ html[data-theme] body{background:var(--workspace-bg)}
         </div>
         <p id="settings-status" class="notice" role="status"></p>
         <button type="submit" class="submit">Salvar alterações</button>
+      </form>
+    </section>
+    <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
+      <div class="products-heading">
+        <h2 id="products-title" tabindex="-1">Produtos</h2>
+        <button type="button" id="new-product" class="submit">+ Novo produto</button>
+      </div>
+      <p id="products-status" class="notice" role="status"></p>
+      <div id="product-grid" class="product-grid"></div>
+      <form id="product-form" class="product-form" hidden>
+        <h3 id="product-form-title" tabindex="-1">Novo produto</h3>
+        <div class="field"><label for="product-name">Nome</label><input id="product-name" required maxlength="100"></div>
+        <div class="company-fields">
+          <div class="field"><label for="product-price">Preço (R$)</label><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div>
+          <div class="field"><label for="product-weight">Peso correspondente ao preço</label><div class="product-weight"><input id="product-weight" inputmode="decimal" placeholder="120" maxlength="12" required><select id="product-unit" aria-label="Unidade de peso"><option value="g">g</option><option value="kg">kg</option></select></div></div>
+        </div>
+        <div class="field"><label for="product-photo">Foto (opcional)</label><input id="product-photo" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        <p id="product-form-status" class="notice" role="status"></p>
+        <div class="product-actions"><button type="button" id="cancel-product" class="text-button">Cancelar</button><button type="submit" class="submit">Salvar produto</button></div>
       </form>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
@@ -639,9 +681,14 @@ function setCompanyMenu(open) {
   companyMenuToggle.setAttribute('aria-expanded', String(open));
 }
 function showCompanySection(button) {
-  showCompanyPane('company-home');
+  if (button.dataset.section !== '2') showCompanyPane('company-home');
   for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
   button.setAttribute('aria-current', 'page');
+  if (button.dataset.section === '2') {
+    setCompanyMenu(false);
+    showProducts();
+    return;
+  }
   const initial = button.dataset.section === '0';
   get('home-title').textContent = initial ? 'Em construção' : button.textContent.trim();
   get('home-status').hidden = initial;
@@ -685,7 +732,7 @@ function updateCompanyPicker(company) {
   }
 }
 function showCompanyPane(id) {
-  for (const pane of ['company-home','company-list-panel','company-settings-panel']) get(pane).hidden = pane !== id;
+  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
   companyPicker.open = false;
@@ -792,6 +839,145 @@ sidebarCollapse.addEventListener('click', () => {
   setSidebarCollapsed(collapsed);
   try { localStorage.setItem('axia-sidebar-collapsed', String(collapsed)); } catch {}
 });
+
+const productPanel = get('products-panel');
+const productGrid = get('product-grid');
+const productForm = get('product-form');
+const productPhoto = get('product-photo');
+const prices = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const grams = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+let editingProduct = null;
+let productSaving = false;
+let productLoad = 0;
+
+function decimalInteger(value, places) {
+  const match = value.trim().match(/^(\d+)(?:[.,](\d+))?$/);
+  if (!match || (match[2]?.length || 0) > places) return NaN;
+  return Number(match[1]) * 10 ** places + Number((match[2] || '').padEnd(places, '0'));
+}
+function productWeight(value) {
+  return value >= 1000 ? grams.format(value / 1000) + ' kg' : grams.format(value) + ' g';
+}
+function productCard(product) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'product-card';
+  const media = document.createElement('div');
+  media.className = 'product-media';
+  media.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10"/></svg>';
+  if (product.photo) {
+    const photo = document.createElement('img');
+    photo.alt = '';
+    photo.loading = 'lazy';
+    photo.src = '/api/products/' + encodeURIComponent(product.id) + '/photo';
+    photo.addEventListener('error', () => photo.remove(), { once: true });
+    media.append(photo);
+  }
+  const details = document.createElement('div');
+  details.className = 'product-details';
+  const title = document.createElement('strong');
+  title.textContent = product.name;
+  const price = document.createElement('span');
+  price.textContent = prices.format(product.priceCents / 100) + ' por ' + productWeight(product.weightGrams);
+  details.append(title, price);
+  card.append(media, details);
+  card.addEventListener('click', () => openProductForm(product));
+  return card;
+}
+async function loadProducts() {
+  const status = get('products-status');
+  const generation = ++productLoad;
+  const companyId = activeCompany?.id;
+  productGrid.replaceChildren();
+  status.textContent = 'Carregando…';
+  try {
+    const result = await api('products');
+    if (generation !== productLoad || productPanel.hidden || result.companyId !== companyId) return;
+    productGrid.replaceChildren(...result.products.map(productCard));
+    status.textContent = result.products.length ? '' : 'Você ainda não tem produtos cadastrados.';
+  } catch (error) {
+    if (generation === productLoad && !productPanel.hidden) status.textContent = error.message;
+  }
+}
+function closeProductForm() {
+  productForm.hidden = true;
+  productGrid.hidden = false;
+  get('new-product').hidden = false;
+}
+function openProductForm(product) {
+  if (productSaving) return;
+  editingProduct = product;
+  get('product-form-title').textContent = product ? 'Editar produto' : 'Novo produto';
+  get('product-name').value = product?.name || '';
+  get('product-price').value = product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '';
+  const inKg = product?.weightGrams >= 1000;
+  get('product-unit').value = inKg ? 'kg' : 'g';
+  get('product-weight').value = product ? String(inKg ? product.weightGrams / 1000 : product.weightGrams).replace('.', ',') : '';
+  productPhoto.value = '';
+  get('product-form-status').textContent = '';
+  productGrid.hidden = true;
+  get('new-product').hidden = true;
+  get('products-status').textContent = '';
+  productForm.hidden = false;
+  get('product-form-title').focus();
+}
+function showProducts() {
+  showCompanyPane('products-panel');
+  closeProductForm();
+  get('products-title').focus();
+  loadProducts();
+}
+get('new-product').addEventListener('click', () => openProductForm(null));
+get('cancel-product').addEventListener('click', () => {
+  closeProductForm();
+  get('new-product').focus();
+  loadProducts();
+});
+productForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (productSaving || !activeCompany) return;
+  const status = get('product-form-status');
+  const name = get('product-name').value.trim();
+  const priceCents = decimalInteger(get('product-price').value, 2);
+  const weightGrams = decimalInteger(get('product-weight').value, get('product-unit').value === 'kg' ? 3 : 0);
+  const photo = productPhoto.files[0];
+  if (!name || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
+      !Number.isSafeInteger(weightGrams) || weightGrams < 1 || weightGrams > 999999999) {
+    status.textContent = 'Informe um nome, um preço e um peso válidos. Use gramas inteiras ou até três casas decimais em kg.';
+    return;
+  }
+  if (photo && (photo.size > 3 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(photo.type))) {
+    status.textContent = 'Escolha uma foto JPG, PNG ou WebP de até 3 MB.';
+    return;
+  }
+  const companyId = activeCompany.id;
+  const buttons = productForm.querySelectorAll('button');
+  buttons.forEach(button => { button.disabled = true; });
+  productSaving = true;
+  status.textContent = 'Salvando…';
+  let saved;
+  try {
+    const result = await send('products', { id: editingProduct?.id, companyId, name, priceCents, weightGrams });
+    saved = result.product;
+    editingProduct = saved;
+    if (photo) {
+      await api('products/' + encodeURIComponent(saved.id) + '/photo', {
+        method: 'POST', headers: { 'X-Axia-Company': companyId }, body: photo
+      });
+    }
+    if (activeCompany?.id === companyId && !productPanel.hidden) {
+      closeProductForm();
+      get('products-title').focus();
+      await loadProducts();
+    }
+  } catch (error) {
+    status.textContent = saved ? 'Produto salvo. A foto não foi enviada. ' + error.message : error.message;
+  } finally {
+    productSaving = false;
+    buttons.forEach(button => { button.disabled = false; });
+  }
+});
+
 api('session').then(state => {
   if (state.signedIn) showWorkspace(state);
 }).catch(() => {});
