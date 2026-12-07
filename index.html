@@ -210,6 +210,29 @@ html[data-theme] body{background:var(--workspace-bg)}
   .company-empty.menu-open #company-menu-backdrop{position:fixed;z-index:4;inset:0;display:block;background:#0009;border:0}
   .company-empty #company-home{padding-inline:8px}
 }
+
+.company-empty #logout{display:none}
+#company-picker{width:100%;position:relative}
+#company-picker summary{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid transparent;border-radius:11px;cursor:pointer;list-style:none}
+#company-picker summary::-webkit-details-marker{display:none}
+#company-picker[open] summary,#company-picker summary:hover{background:var(--workspace-field);border-color:var(--workspace-edge)}
+#company-picker summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.picker-avatar{width:35px;height:35px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:9px;background:var(--workspace-field);color:var(--workspace-logo);border:1px solid var(--workspace-edge)}
+.picker-avatar img{width:100%;height:100%;object-fit:cover}
+#sidebar-company-name{flex:1;min-width:0;line-height:1.25}
+.picker-chevron{width:8px;height:8px;flex:none;margin-right:3px;transform:translateY(-2px) rotate(45deg);border:solid var(--muted);border-width:0 1.5px 1.5px 0}
+#company-picker[open] .picker-chevron{transform:translateY(2px) rotate(225deg)}
+.picker-actions{position:absolute;bottom:calc(100% + 7px);inset-inline:0;display:grid;padding:5px;background:var(--workspace-field);border:1px solid var(--workspace-edge);border-radius:12px;box-shadow:0 10px 28px #0004}
+.picker-actions button,.company-list button{font:inherit;text-align:left;color:var(--ink);border:0;background:transparent;padding:10px;border-radius:7px;cursor:pointer}
+.picker-actions button{font-size:.86rem}
+.picker-actions button:hover,.company-list button:hover{background:var(--workspace-surface)}
+.company-tool{width:min(100%,650px)}
+.company-tool h2:focus{outline:none}
+.company-list{display:grid;gap:8px}
+.company-list button{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;border:1px solid var(--line);padding:14px}
+.company-list button span{flex:none;color:var(--workspace-logo);font-size:.84rem}
+#company-settings-form .submit{width:auto;padding-inline:18px;background:#087f5b;color:white;margin-top:12px}
+#company-settings-form select{width:100%;min-height:49px;padding-inline:10px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:11px;font:inherit}
 </style>
 </head>
 <body>
@@ -252,7 +275,17 @@ html[data-theme] body{background:var(--workspace-bg)}
       <button type="button" data-section="3"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 1 4 4h-3m-1-2a4 4 0 1 1-4-4h3m-3 3h8"/></svg>Plataformas</button>
       <button type="button" data-section="4"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg>Simulador</button>
     </nav>
-    <div class="company-session"><span id="sidebar-company-name" hidden></span><button id="logout" class="text-button" type="button">Sair</button></div>
+    <div class="company-session">
+      <details id="company-picker" hidden>
+        <summary><span class="picker-avatar" id="picker-avatar" aria-hidden="true"></span><span id="sidebar-company-name"></span><span class="picker-chevron" aria-hidden="true"></span></summary>
+        <div class="picker-actions">
+          <button id="switch-company" type="button">Trocar empresa</button>
+          <button id="company-settings" type="button">Configurações</button>
+          <button id="picker-logout" type="button">Sair</button>
+        </div>
+      </details>
+      <button id="logout" class="text-button" type="button">Sair</button>
+    </div>
   </aside>
   <div class="company-main">
     <section id="onboarding" aria-labelledby="company-title">
@@ -277,6 +310,22 @@ html[data-theme] body{background:var(--workspace-bg)}
     <section id="company-home" aria-labelledby="home-title" hidden>
       <h2 id="home-title">Em construção</h2>
       <p id="home-status" class="intro" hidden>Em construção</p>
+    </section>
+    <section id="company-list-panel" class="company-tool" aria-labelledby="company-list-title" hidden>
+      <h2 id="company-list-title" tabindex="-1">Minhas empresas</h2>
+      <div id="company-list" class="company-list"></div>
+      <p id="company-list-status" class="notice" role="status"></p>
+    </section>
+    <section id="company-settings-panel" class="company-tool" aria-labelledby="settings-title" hidden>
+      <h2 id="settings-title" tabindex="-1">Configurações da empresa</h2>
+      <form id="company-settings-form">
+        <div class="company-fields">
+          <div class="field"><label for="settings-name">Nome da empresa</label><input id="settings-name" maxlength="80" required></div>
+          <div class="field"><label for="settings-industry">Ramo</label><select id="settings-industry" required></select></div>
+        </div>
+        <p id="settings-status" class="notice" role="status"></p>
+        <button type="submit" class="submit">Salvar alterações</button>
+      </form>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
@@ -446,8 +495,7 @@ function showWorkspace(state) {
   get('onboarding').hidden = Boolean(company);
   get('company-home').hidden = !company;
   get('company-navigation').hidden = !company;
-  get('sidebar-company-name').hidden = !company;
-  get('sidebar-company-name').textContent = company?.name || '';
+  updateCompanyPicker(company);
   setCompanyMenu(false);
   workspaceStatus.textContent = '';
   if (company) {
@@ -537,9 +585,12 @@ companyForm.addEventListener('submit', async event => {
     submit.disabled = companyName.disabled = industry.disabled = get('logout').disabled = false;
   }
 });
-get('logout').addEventListener('click', async () => {
+async function logout() {
   const button = get('logout');
-  button.disabled = true;
+  const menuButton = get('picker-logout');
+  if (button.disabled) return;
+  button.disabled = menuButton.disabled = true;
+  closePicker();
   try {
     if (!get('onboarding').hidden) await persistDraft();
     await Promise.allSettled(pendingUploads);
@@ -549,9 +600,10 @@ get('logout').addEventListener('click', async () => {
   } catch (error) {
     workspaceStatus.textContent = error.message;
   } finally {
-    button.disabled = false;
+    button.disabled = menuButton.disabled = false;
   }
-});
+}
+get('logout').addEventListener('click', logout);
 const companyMenuToggle = get('company-menu-toggle');
 const companyNavigation = get('company-navigation');
 function setCompanyMenu(open) {
@@ -559,6 +611,8 @@ function setCompanyMenu(open) {
   companyMenuToggle.setAttribute('aria-expanded', String(open));
 }
 function showCompanySection(button) {
+  if (button.dataset.section === '1') return showCompanyList();
+  showCompanyPane('company-home');
   for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
   button.setAttribute('aria-current', 'page');
   const initial = button.dataset.section === '0';
@@ -573,7 +627,7 @@ function closeCompanyMenu() {
 }
 companyMenuToggle.addEventListener('click', () => {
   setCompanyMenu(true);
-  companyNavigation.querySelector('[aria-current]').focus();
+  (companyNavigation.querySelector('[aria-current]') || companyNavigation.firstElementChild).focus();
 });
 get('company-menu-backdrop').addEventListener('click', closeCompanyMenu);
 document.addEventListener('keydown', event => {
@@ -583,6 +637,118 @@ companyNavigation.addEventListener('click', event => {
   const button = event.target.closest('button[data-section]');
   if (button) showCompanySection(button);
 });
+
+const companyPicker = get('company-picker');
+let activeCompany = null;
+function updateCompanyPicker(company) {
+  activeCompany = company;
+  companyPicker.hidden = !company;
+  companyPicker.open = false;
+  get('sidebar-company-name').textContent = company?.name || '';
+  const avatar = get('picker-avatar');
+  avatar.textContent = company?.name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('pt-BR') || '';
+  if (company?.logo) {
+    const logo = new Image();
+    logo.alt = '';
+    logo.onload = () => { if (activeCompany === company) avatar.replaceChildren(logo); };
+    logo.src = '/api/logo';
+  }
+}
+function showCompanyPane(id) {
+  for (const pane of ['company-home','company-list-panel','company-settings-panel']) get(pane).hidden = pane !== id;
+}
+function closePicker() {
+  companyPicker.open = false;
+}
+async function showCompanyList() {
+  closePicker();
+  setCompanyMenu(false);
+  const button = companyNavigation.querySelector('[data-section="1"]');
+  for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
+  button.setAttribute('aria-current','page');
+  showCompanyPane('company-list-panel');
+  get('company-list-title').focus();
+  const list = get('company-list');
+  const status = get('company-list-status');
+  list.replaceChildren();
+  status.textContent = 'Carregando…';
+  try {
+    const { companies, activeId } = await api('companies');
+    status.textContent = '';
+    for (const company of companies) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = company.name;
+      if (company.id === activeId) {
+        const badge = document.createElement('span');
+        badge.textContent = 'Ativa';
+        item.append(badge);
+      }
+      item.addEventListener('click', async () => {
+        if (activeCompany?.id === company.id) {
+          showCompanySection(companyNavigation.firstElementChild);
+          return;
+        }
+        for (const control of list.children) control.disabled = true;
+        try {
+          const result = await send('active-company', { companyId: company.id });
+          updateCompanyPicker(result.company);
+          showCompanySection(companyNavigation.firstElementChild);
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          for (const control of list.children) control.disabled = false;
+        }
+      });
+      list.append(item);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+get('switch-company').addEventListener('click', showCompanyList);
+get('picker-logout').addEventListener('click', logout);
+get('settings-industry').replaceChildren(...Array.from(industry.options, option => option.cloneNode(true)));
+get('company-settings').addEventListener('click', () => {
+  if (!activeCompany) return;
+  closePicker();
+  setCompanyMenu(false);
+  for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
+  showCompanyPane('company-settings-panel');
+  get('settings-name').value = activeCompany.name;
+  get('settings-industry').value = activeCompany.industry;
+  get('settings-status').textContent = '';
+  get('settings-title').focus();
+});
+get('company-settings-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = get('settings-status');
+  const submit = event.currentTarget.querySelector('button[type=submit]');
+  if (!activeCompany || submit.disabled) return;
+  submit.disabled = true;
+  status.textContent = '';
+  try {
+    const result = await send('company-settings', {
+      companyId: activeCompany.id, name: get('settings-name').value, industry: get('settings-industry').value
+    });
+    if (activeCompany?.id === result.company.id) updateCompanyPicker(result.company);
+    status.textContent = 'Alterações salvas.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+document.addEventListener('click', event => {
+  if (companyPicker.open && !companyPicker.contains(event.target)) closePicker();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && companyPicker.open) {
+    closePicker();
+    companyPicker.querySelector('summary').focus();
+  }
+});
+
 api('session').then(state => {
   if (state.signedIn) showWorkspace(state);
 }).catch(() => {});

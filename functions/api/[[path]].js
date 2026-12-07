@@ -109,8 +109,8 @@ async function authenticate(request, db, register) {
 
 function companyView(company) {
   if (!company) return null;
-  const { name, industry, logo_key, banner_key } = company;
-  return { name, industry, logo: Boolean(logo_key), banner: Boolean(banner_key) };
+  const { id, name, industry, logo_key, banner_key } = company;
+  return { ...(id ? { id } : {}), name, industry, logo: Boolean(logo_key), banner: Boolean(banner_key) };
 }
 
 function imageType(bytes) {
@@ -186,7 +186,33 @@ async function handle({ request, env, params }) {
   if (!session) return route === 'session' && method === 'GET' ? json({ signedIn: false }) : problem('Entre novamente.', 401);
 
   const id = session.user_id;
-  const company = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id LIMIT 1').bind(id).first();
+  const company = await db.prepare(`
+    SELECT c.* FROM companies c JOIN users u ON u.id = c.owner_id
+    WHERE c.owner_id = ?
+    ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
+    LIMIT 1
+  `).bind(id).first();
+  if (method === 'GET' && route === 'companies') {
+    const rows = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id').bind(id).all();
+    return json({ companies: rows.results.map(companyView), activeId: company?.id || null });
+  }
+  if (method === 'POST' && route === 'active-company') {
+    const data = await bodyOf(request);
+    if (typeof data?.companyId !== 'string' || data.companyId.length > 64) return problem('Escolha uma empresa.');
+    const selected = await db.prepare('SELECT * FROM companies WHERE id = ? AND owner_id = ?').bind(data.companyId, id).first();
+    if (!selected) return problem('Empresa não encontrada.', 404);
+    await db.prepare('UPDATE users SET active_company_id = ? WHERE id = ?').bind(selected.id, id).run();
+    return json({ company: companyView(selected) });
+  }
+  if (method === 'POST' && route === 'company-settings') {
+    const data = await bodyOf(request);
+    if (!company || company.id !== data?.companyId) return problem('A empresa ativa mudou. Abra as configurações de novo.', 409);
+    const name = typeof data.name === 'string' ? data.name.trim() : '';
+    if (!name || name.length > 80 || !industries.includes(data.industry)) return problem('Informe o nome e o ramo da empresa.');
+    await db.prepare('UPDATE companies SET name = ?, industry = ? WHERE id = ? AND owner_id = ?')
+      .bind(name, data.industry, company.id, id).run();
+    return json({ company: companyView({ ...company, name, industry: data.industry }) });
+  }
   if (method === 'GET' && route === 'session') {
     const draft = company ? null : await db.prepare('SELECT * FROM company_drafts WHERE user_id = ?').bind(id).first();
     return json({ signedIn: true, company: companyView(company), draft: companyView(draft) });
