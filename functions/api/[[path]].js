@@ -368,7 +368,7 @@ async function handleSales(request, db, route, company) {
   if (request.method === 'GET' && route === 'sales-catalog') {
     const [recipes, combos, items] = await db.batch([
       db.prepare(`
-        SELECT r.id, r.name, p.prices FROM recipes r
+        SELECT r.id, r.name, r.photo_key, p.prices FROM recipes r
         LEFT JOIN recipe_sale_prices p ON p.recipe_id = r.id
         WHERE r.company_id = ? ORDER BY r.name COLLATE NOCASE, r.id
       `).bind(companyId),
@@ -385,7 +385,7 @@ async function handleSales(request, db, route, company) {
     }
     return json({
       companyId,
-      recipes: recipes.results.map(row => ({ id: row.id, name: row.name, prices: row.prices ? JSON.parse(row.prices) : null })),
+      recipes: recipes.results.map(row => ({ id: row.id, name: row.name, photo: Boolean(row.photo_key), prices: row.prices ? JSON.parse(row.prices) : null })),
       combos: combos.results.map(row => ({
         id: row.id, name: row.name, profitCents: row.profit_cents, prices: JSON.parse(row.prices), items: lines.get(row.id) || []
       }))

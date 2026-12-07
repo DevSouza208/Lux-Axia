@@ -447,6 +447,14 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-grid[data-view=list] .catalog-price-tags{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,470px)}
 @media(max-width:520px){.product-grid[data-view=list] .catalog-price-tags{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .recipe-workspace .product-toolbar select{height:38px;padding-inline:12px;background:var(--workspace-surface);border-radius:8px;font-size:.88rem}
+.cash-search{margin-bottom:18px}
+.cash-group+.cash-group{margin-top:20px}
+.cash-items.product-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));gap:10px}
+.cash-items .product-media{aspect-ratio:5/4}
+.cash-items .product-details{padding:10px}
+.cash-items .product-price-value{font-weight:700;color:var(--workspace-logo)}
+.cash-items .cash-empty{grid-column:1/-1}
+@media(max-width:520px){.cash-items.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -708,10 +716,16 @@ html[data-theme] body{background:var(--workspace-bg)}
       <p id="cash-status" class="notice" role="status"></p>
       <div id="cash-workspace" class="recipe-layout" hidden>
         <div class="recipe-fields cash-catalog">
-          <h3>Produtos</h3>
-          <div id="cash-products" class="cash-items"></div>
-          <h3>Combos</h3>
-          <div id="cash-combos" class="cash-items"></div>
+          <div class="field cash-search"><label for="cash-search">Buscar produtos e combos</label><input id="cash-search" type="search" placeholder="Digite o nome…" autocomplete="off"></div>
+          <section id="cash-product-group" class="cash-group" aria-labelledby="cash-products-title">
+            <h3 id="cash-products-title">Produtos</h3>
+            <div id="cash-products" class="cash-items product-grid"></div>
+          </section>
+          <section id="cash-combo-group" class="cash-group" aria-labelledby="cash-combos-title">
+            <h3 id="cash-combos-title">Combos</h3>
+            <div id="cash-combos" class="cash-items product-grid"></div>
+          </section>
+          <p id="cash-no-results" class="cash-empty" role="status" hidden>Nenhum produto ou combo encontrado.</p>
         </div>
         <aside class="recipe-summary cash-cart" aria-labelledby="cash-cart-title">
           <div class="cash-cart-heading"><h3 id="cash-cart-title">Carrinho</h3><button type="button" id="cash-clear" class="text-button" disabled>Limpar</button></div>
@@ -2099,28 +2113,30 @@ function emptyCashMessage(text) {
   p.textContent = text;
   return p;
 }
+function cashSearchKey(value) {
+  return value.normalize('NFD').replace(/\p{M}+/gu, '').trim().toLocaleLowerCase('pt-BR');
+}
 function paintCashCatalog() {
   const platform = cashPlatform.value;
-  const items = cashItems();
-  for (const [kind, id, fallback] of [
-    ['recipe', 'cash-products', 'Nenhum produto com preço salvo.'],
-    ['combo', 'cash-combos', 'Nenhum combo cadastrado.']
+  const query = cashSearchKey(get('cash-search').value);
+  const items = cashItems().filter(item => cashSearchKey(item.name).includes(query));
+  for (const [kind, id, groupId, fallback] of [
+    ['recipe', 'cash-products', 'cash-product-group', 'Nenhum produto com preço salvo.'],
+    ['combo', 'cash-combos', 'cash-combo-group', 'Nenhum combo cadastrado.']
   ]) {
-    const buttons = items.filter(item => item.kind === kind).map(item => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'cash-item';
-      const title = document.createElement('strong');
-      title.textContent = item.name;
-      const price = document.createElement('span');
-      price.textContent = formatSaleCents(item.prices[platform]);
-      button.append(title, price);
-      button.addEventListener('click', () => setCartUnits(item.key, 1));
-      return button;
-    });
-    get(id).replaceChildren(...(buttons.length ? buttons : [emptyCashMessage(fallback)]));
+    const cards = items.filter(item => item.kind === kind).map(item => catalogCard(item.name, {
+      photo: kind === 'recipe' && item.photo ? recipePhotoPath(item.id) : null,
+      combo: kind === 'combo',
+      amount: formatSaleCents(item.prices[platform]),
+      open: () => setCartUnits(item.key, 1)
+    }));
+    get(groupId).hidden = Boolean(query && !cards.length);
+    get(id).replaceChildren(...(cards.length ? cards : [emptyCashMessage(fallback)]));
   }
+  get('cash-no-results').hidden = !query || items.length > 0;
 }
+get('cash-search').addEventListener('input', paintCashCatalog);
+
 function paintCashCart() {
   const platform = cashPlatform.value;
   const cart = cartForCompany();
@@ -2176,7 +2192,10 @@ async function showCash() {
   try {
     const result = await api('sales-catalog');
     if (cashPanel.hidden || run !== cashGeneration || companyId !== activeCompany?.id || result.companyId !== companyId) return;
-    if (cashCatalog?.companyId !== companyId) cashPlatform.value = 'store';
+    if (cashCatalog?.companyId !== companyId) {
+      cashPlatform.value = 'store';
+      get('cash-search').value = '';
+    }
     cashCatalog = result;
     status.textContent = '';
     get('cash-workspace').hidden = false;
