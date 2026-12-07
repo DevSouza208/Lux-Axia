@@ -172,6 +172,18 @@ html[data-theme] body:has(#workspace:not([hidden])){background:var(--workspace-b
 .company-avatar{background:#22262a;border:1px solid #ffffff26}
 #company-form .submit{display:block;width:auto;min-width:158px;margin-left:auto;padding-inline:20px;background:#087f5b;color:#fff;box-shadow:none}
 @media(max-width:720px){#company-form .submit{width:100%}}
+
+/* Share the workspace palette with login, registration, and password recovery. */
+html[data-theme] body{background:var(--workspace-bg)}
+#access-shell{--ink:var(--workspace-text);--muted:var(--workspace-muted);--field:var(--workspace-field);--line:var(--workspace-edge);--field-edge:var(--workspace-edge);color:var(--ink);background:var(--workspace-surface)}
+#access-shell .panel{background:var(--workspace-surface)}
+#access-shell .hero::after{border-color:#26292b}
+#access-shell .hero h1 span{color:#e4e9e6}
+#auth .text-button,#switch-mode{color:var(--muted)}
+#auth .submit{display:block;width:auto;min-width:148px;margin-left:auto;padding-inline:22px;background:#087f5b;color:white;box-shadow:none}
+#access-shell input:autofill,#access-shell input:-webkit-autofill{box-shadow:0 0 0 1000px var(--field) inset;-webkit-text-fill-color:var(--ink)}
+@media(min-width:721px){html[data-theme] #access-shell{border:1px solid var(--workspace-edge)}}
+@media(max-width:720px){#auth .submit{width:100%}}
 </style>
 </head>
 <body>
