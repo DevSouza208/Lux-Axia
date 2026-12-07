@@ -1274,6 +1274,32 @@ get('auth').addEventListener('submit', async event => {
 const workspaceReads = new Map();
 const workspaceCacheLimit = 12;
 const workspaceCacheTime = 45000;
+const firstCashFlowPage = 'cash-flow?year=&month=&sort=recent&page=1';
+const firstWorkspacePages = ['products', 'recipes', 'sales-catalog', 'customers', firstCashFlowPage];
+let workspaceWarmup = 0;
+
+function runWhenWorkspaceIdle(task) {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(task, { timeout: 500 });
+  else setTimeout(task, 50);
+}
+
+function preloadWorkspace(companyId) {
+  const run = ++workspaceWarmup;
+  if (!companyId) return;
+  const preloadNext = index => {
+    if (run !== workspaceWarmup || activeCompany?.id !== companyId || index >= firstWorkspacePages.length) return;
+    runWhenWorkspaceIdle(async () => {
+      if (run !== workspaceWarmup || activeCompany?.id !== companyId) return;
+      try {
+        await readWorkspaceData(firstWorkspacePages[index], companyId);
+      } catch {
+        // Opening the tab retries the request and displays any error.
+      }
+      preloadNext(index + 1);
+    });
+  };
+  preloadNext(0);
+}
 
 function readWorkspaceData(route, companyId) {
   const key = companyId + ':' + route;
@@ -1317,6 +1343,7 @@ function invalidateWorkspaceData(route) {
   if (!Object.hasOwn(scopes, family)) return;
   const scope = scopes[family];
   if (!scope) {
+    ++workspaceWarmup;
     workspaceReads.clear();
     return;
   }
@@ -1493,7 +1520,7 @@ function showWorkspace(state) {
   workspaceEpoch++;
   get('access-shell').hidden = state.signedIn;
   get('workspace').hidden = !state.signedIn;
-  if (!state.signedIn) { applyCompanyPalette(null); return; }
+  if (!state.signedIn) { updateCompanyPicker(null); return; }
   const company = state.company;
   get('workspace').classList.toggle('company-empty', Boolean(company));
   get('onboarding').hidden = Boolean(company);
@@ -1676,7 +1703,9 @@ companyNavigation.addEventListener('click', event => {
 const companyPicker = get('company-picker');
 let activeCompany = null;
 function updateCompanyPicker(company) {
+  const changedCompany = activeCompany?.id !== company?.id;
   activeCompany = company;
+  if (changedCompany) preloadWorkspace(company?.id);
   applyCompanyPalette(company?.palette);
   companyPicker.hidden = !company;
   companyPicker.open = false;
