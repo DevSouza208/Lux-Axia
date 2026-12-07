@@ -349,6 +349,83 @@ async function handleRecipes(request, db, route, company) {
   return json({ recipe: { id: recipeId, name, yieldUnits, laborCents, ingredients } }, id === undefined ? 201 : 200);
 }
 
+function validSalePrices(prices) {
+  if (!prices || typeof prices !== 'object' || Array.isArray(prices)) return false;
+  const keys = Object.keys(defaultPlatformRates);
+  return Object.keys(prices).length === keys.length && keys.every(key =>
+    Object.hasOwn(prices, key) && Number.isSafeInteger(prices[key]) && prices[key] >= 0 && prices[key] <= 999999999999);
+}
+
+async function handleSales(request, db, route, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const companyId = company.id;
+  if (request.method === 'GET' && route === 'sales-catalog') {
+    const [recipes, combos, items] = await db.batch([
+      db.prepare(`
+        SELECT r.id, r.name, p.prices FROM recipes r
+        LEFT JOIN recipe_sale_prices p ON p.recipe_id = r.id
+        WHERE r.company_id = ? ORDER BY r.name COLLATE NOCASE, r.id
+      `).bind(companyId),
+      db.prepare('SELECT id, name, profit_cents, prices FROM combos WHERE company_id = ? ORDER BY name COLLATE NOCASE, id').bind(companyId),
+      db.prepare(`
+        SELECT i.combo_id, i.recipe_id, i.units FROM combo_items i JOIN combos c ON c.id = i.combo_id
+        WHERE c.company_id = ? ORDER BY i.combo_id, i.recipe_id
+      `).bind(companyId)
+    ]);
+    const lines = new Map();
+    for (const item of items.results) {
+      if (!lines.has(item.combo_id)) lines.set(item.combo_id, []);
+      lines.get(item.combo_id).push({ recipeId: item.recipe_id, units: item.units });
+    }
+    return json({
+      companyId,
+      recipes: recipes.results.map(row => ({ id: row.id, name: row.name, prices: row.prices ? JSON.parse(row.prices) : null })),
+      combos: combos.results.map(row => ({
+        id: row.id, name: row.name, profitCents: row.profit_cents, prices: JSON.parse(row.prices), items: lines.get(row.id) || []
+      }))
+    });
+  }
+  if (request.method !== 'POST' || route === 'sales-catalog') return problem('Método inválido.', 405);
+  const data = await bodyOf(request);
+  if (data?.companyId !== companyId) return problem('A empresa ativa mudou. Abra a seção de novo.', 409);
+  if (!validSalePrices(data.prices)) return problem('Os preços precisam ser válidos para as quatro formas de venda.');
+  const prices = JSON.stringify(data.prices);
+  if (route === 'recipe-sale-prices') {
+    if (typeof data.recipeId !== 'string' || data.recipeId.length > 64) return problem('Selecione um produto.');
+    const result = await db.prepare(`
+      INSERT INTO recipe_sale_prices (recipe_id, prices)
+      SELECT id, ? FROM recipes WHERE id = ? AND company_id = ?
+      ON CONFLICT(recipe_id) DO UPDATE SET prices = excluded.prices
+    `).bind(prices, data.recipeId, companyId).run();
+    return result.meta.changes ? json({ ok: true }) : problem('Produto não encontrado.', 404);
+  }
+  const { id, profitCents, items } = data;
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  if (!name || name.length > 100 || !Number.isSafeInteger(profitCents) || profitCents < 0 || profitCents > 999999999 ||
+      !Array.isArray(items) || !items.length || items.length > 50 ||
+      !items.every(item => item && typeof item.recipeId === 'string' && item.recipeId.length <= 64 &&
+        Number.isSafeInteger(item.units) && item.units >= 1 && item.units <= 1000) ||
+      new Set(items.map(item => item.recipeId)).size !== items.length) return problem('Informe o nome, o lucro e os produtos do combo.');
+  if (id !== undefined && (typeof id !== 'string' || id.length > 64)) return problem('Combo inválido.');
+  if (id !== undefined && !await db.prepare('SELECT id FROM combos WHERE id = ? AND company_id = ?').bind(id, companyId).first()) {
+    return problem('Combo não encontrado.', 404);
+  }
+  const recipes = await db.prepare('SELECT id FROM recipes WHERE company_id = ?').bind(companyId).all();
+  const allowed = new Set(recipes.results.map(row => row.id));
+  if (!items.every(item => allowed.has(item.recipeId))) return problem('Escolha produtos da empresa ativa.');
+  const comboId = id ?? crypto.randomUUID();
+  const mutations = id === undefined
+    ? [db.prepare('INSERT INTO combos (id, company_id, name, profit_cents, prices) VALUES (?, ?, ?, ?, ?)').bind(comboId, companyId, name, profitCents, prices)]
+    : [
+      db.prepare('UPDATE combos SET name = ?, profit_cents = ?, prices = ? WHERE id = ? AND company_id = ?').bind(name, profitCents, prices, comboId, companyId),
+      db.prepare('DELETE FROM combo_items WHERE combo_id = ?').bind(comboId)
+    ];
+  await db.batch([...mutations, ...items.map(item => db.prepare(
+    'INSERT INTO combo_items (combo_id, recipe_id, units) VALUES (?, ?, ?)'
+  ).bind(comboId, item.recipeId, item.units))]);
+  return json({ id: comboId }, id === undefined ? 201 : 200);
+}
+
 async function handle({ request, env, params }) {
   const route = (Array.isArray(params.path) ? params.path : [params.path]).join('/');
   const method = request.method;
@@ -376,6 +453,7 @@ async function handle({ request, env, params }) {
     ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
     LIMIT 1
   `).bind(id).first();
+  if (route === 'sales-catalog' || route === 'recipe-sale-prices' || route === 'combos') return handleSales(request, db, route, company);
   if (route === 'recipes' || route === 'platform-rates') return handleRecipes(request, db, route, company);
   if (route === 'products' || route.startsWith('products/')) return handleProducts({ request, env }, route, company);
   if (method === 'GET' && route === 'companies') {

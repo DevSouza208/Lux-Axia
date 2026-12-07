@@ -382,6 +382,33 @@ html[data-theme] body{background:var(--workspace-bg)}
 #platform-rates>button{padding:8px 0}
 @media(max-width:1050px){.recipe-layout{grid-template-columns:1fr}}
 @media(max-width:720px){.company-empty .company-main:has(.recipe-workspace:not([hidden])){padding-top:72px}.recipe-workspace .company-fields{grid-template-columns:1fr;gap:0}.recipe-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.recipe-line .field:first-child{grid-column:1/-1}}
+.combo-line{grid-template-columns:minmax(0,1fr) minmax(90px,.32fr) auto}
+.combo-summary table{width:100%;border-collapse:collapse;font-size:.84rem;margin:0 0 12px}
+.combo-summary th,.combo-summary td{padding:10px 4px;border-top:1px solid var(--line);text-align:right}
+.combo-summary th:first-child,.combo-summary td:first-child{text-align:left}
+.combo-summary th{color:var(--muted);font-weight:650}
+.combo-summary td:last-child{font-weight:750}
+.pricing-save-actions,.cash-heading,.cash-cart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pricing-save-actions .submit{width:auto;padding-inline:12px;height:42px}
+.pricing-saved{margin:8px 0;color:var(--muted);font-size:.8rem;line-height:1.5}
+.cash-heading h2,.cash-catalog h3{margin:0}
+.cash-heading label{display:grid;gap:6px;color:var(--muted);min-width:145px}
+.cash-heading select{height:39px}
+.cash-catalog h3{font-size:1rem;margin-bottom:10px}
+.cash-catalog h3:not(:first-child){margin-top:20px}
+.cash-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:8px}
+.cash-item{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;text-align:left;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:10px;min-height:52px;cursor:pointer;font:inherit;font-size:.86rem;overflow-wrap:anywhere}
+.cash-item:hover{border-color:var(--accent)}
+.cash-item span{color:var(--workspace-logo);font-weight:700}
+.cash-empty{margin:4px 0;color:var(--muted);font-size:.87rem}
+.cash-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.cash-line:first-child{margin-top:10px}
+.cash-line small{color:var(--muted);display:block;margin-top:3px}
+.cash-stepper{display:flex;align-items:center;gap:6px}
+.cash-stepper button{width:31px;height:31px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);cursor:pointer;font:inherit}
+.cash-total{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.cash-total output{font-weight:750;font-size:clamp(1rem,3vw,1.42rem)}
+@media(max-width:720px){.recipe-line.combo-line{grid-template-columns:minmax(0,1fr) minmax(68px,.35fr) auto}.recipe-line.combo-line .field:first-child{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -425,6 +452,7 @@ html[data-theme] body{background:var(--workspace-bg)}
       <button type="button" data-section="recipes" title="Produtos" aria-label="Produtos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v14H4zM3 7l2-4h14l2 4M8 11h8m-6 5h4"/></svg><span class="sidebar-label">Produtos</span></button>
       <button type="button" data-section="3" title="Precificação" aria-label="Precificação"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span class="sidebar-label">Precificação</span></button>
       <button type="button" data-section="combos" title="Combos" aria-label="Combos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="10" height="10" rx="2"/><rect x="11" y="10" width="10" height="10" rx="2"/></svg><span class="sidebar-label">Combos</span></button>
+      <button type="button" data-section="cash" title="Caixa" aria-label="Caixa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l2 5v6H2v-6l2-5Zm2 0V4h12v5M2 14h20m-12 3h4"/></svg><span class="sidebar-label">Caixa</span></button>
     </nav>
     <div class="company-sidebar-footer">
       <button id="sidebar-collapse" type="button" title="Recolher menu" aria-label="Recolher menu" aria-controls="company-navigation" aria-expanded="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 7-5 5 5 5m7-10-5 5 5 5"/></svg><span class="sidebar-label">Recolher menu</span></button>
@@ -582,9 +610,61 @@ html[data-theme] body{background:var(--workspace-bg)}
         <form id="platform-rates" class="recipe-summary">
           <h3>Preço de anúncio</h3>
           <div id="pricing-results"></div>
+          <p id="pricing-saved" class="pricing-saved" aria-live="polite"></p>
           <p id="rates-status" class="notice" role="status"></p>
-          <button type="submit" class="text-button">Salvar taxas</button>
+          <div class="pricing-save-actions"><button type="submit" class="text-button">Salvar taxas</button><button type="button" class="submit" id="save-product-prices">Salvar preços de venda</button></div>
         </form>
+      </div>
+    </section>
+    <section id="combos-panel" class="recipe-workspace" aria-labelledby="combos-title" hidden>
+      <div id="combos-heading" class="recipe-heading"><h2 id="combos-title" tabindex="-1">Combos</h2></div>
+      <p id="combos-status" class="notice" role="status"></p>
+      <div id="combo-grid" class="product-grid">
+        <button type="button" id="new-combo" class="add-product"><span aria-hidden="true">+</span><strong>Novo combo</strong></button>
+      </div>
+      <form id="combo-form" hidden>
+        <div class="product-form-heading">
+          <button type="button" id="back-combos" class="text-button"><span aria-hidden="true">←</span> Voltar aos combos</button>
+          <h2 id="combo-form-title" tabindex="-1">Novo combo</h2>
+        </div>
+        <div class="recipe-layout">
+          <div class="recipe-fields">
+            <div class="field"><label for="combo-name">Nome do combo</label><input id="combo-name" maxlength="100" required placeholder="Ex. Trio de geladinhos"></div>
+            <div class="field"><label for="combo-profit">Lucro desejado no combo (R$)</label><input id="combo-profit" inputmode="decimal" maxlength="12" placeholder="0,00" required></div>
+            <div class="recipe-ingredients-heading"><h3>Produtos do combo</h3><button type="button" id="add-combo-line" class="text-button">+ Adicionar produto</button></div>
+            <div id="combo-lines"></div>
+            <p id="combo-form-status" class="notice" role="status"></p>
+          </div>
+          <aside class="recipe-summary combo-summary" aria-labelledby="combo-summary-title">
+            <h3 id="combo-summary-title">Preço do combo</h3>
+            <dl>
+              <div><dt>Custo dos produtos</dt><dd id="combo-cost">—</dd></div>
+              <div><dt>Quanto precisa sobrar após a taxa</dt><dd id="combo-target">—</dd></div>
+            </dl>
+            <table><thead><tr><th scope="col">Canal</th><th scope="col">Avulsos</th><th scope="col">Combo</th></tr></thead><tbody id="combo-prices"></tbody></table>
+            <button type="submit" class="submit">Salvar combo</button>
+          </aside>
+        </div>
+      </form>
+    </section>
+    <section id="cash-panel" class="recipe-workspace" aria-labelledby="cash-title" hidden>
+      <div class="cash-heading recipe-heading">
+        <h2 id="cash-title" tabindex="-1">Caixa</h2>
+        <label for="cash-platform">Forma de venda<select id="cash-platform"></select></label>
+      </div>
+      <p id="cash-status" class="notice" role="status"></p>
+      <div id="cash-workspace" class="recipe-layout" hidden>
+        <div class="recipe-fields cash-catalog">
+          <h3>Produtos</h3>
+          <div id="cash-products" class="cash-items"></div>
+          <h3>Combos</h3>
+          <div id="cash-combos" class="cash-items"></div>
+        </div>
+        <aside class="recipe-summary cash-cart" aria-labelledby="cash-cart-title">
+          <div class="cash-cart-heading"><h3 id="cash-cart-title">Carrinho</h3><button type="button" id="cash-clear" class="text-button" disabled>Limpar</button></div>
+          <div id="cash-lines"></div>
+          <div class="cash-total"><strong>Total a cobrar</strong><output id="cash-total" aria-live="polite">R$ 0,00</output></div>
+        </aside>
       </div>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
@@ -855,6 +935,8 @@ async function logout() {
     if (!get('onboarding').hidden) await persistDraft();
     await Promise.allSettled(pendingUploads);
     await send('logout', {});
+    cartsByCompany.clear();
+    cashCatalog = null;
     showWorkspace({ signedIn: false });
     setMode('login');
   } catch (error) {
@@ -883,6 +965,12 @@ function showCompanySection(button) {
     setCompanyMenu(false);
     if (button.dataset.section === 'recipes') showRecipes();
     else showPricing();
+    return;
+  }
+  if (button.dataset.section === 'combos' || button.dataset.section === 'cash') {
+    setCompanyMenu(false);
+    if (button.dataset.section === 'combos') showCombos();
+    else showCash();
     return;
   }
   const initial = button.dataset.section === '0';
@@ -928,7 +1016,7 @@ function updateCompanyPicker(company) {
   }
 }
 function showCompanyPane(id) {
-  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel']) get(pane).hidden = pane !== id;
+  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
   companyPicker.open = false;
@@ -1614,6 +1702,7 @@ function paintPricing() {
   for (const { key, output } of rateControls) {
     output.textContent = target && validRate(rates[key]) ? prices.format(Number(priceForRate(target, rates[key])) / 100) : '—';
   }
+  paintSavedPrices();
   get('pricing-calculation-status').textContent = !costs ? 'Revise os insumos e as unidades desse produto.' :
     profit !== null && !profitValid ? 'Informe um lucro em reais com até duas casas decimais.' : '';
 }
@@ -1625,6 +1714,16 @@ async function showPricing() {
   if (!await readRecipeWorkspace(pricingPanel, status)) return;
   if (!recipeData.recipes.length) {
     status.textContent = 'Crie um produto com receita pra calcular o preço de venda.';
+    return;
+  }
+  const generation = recipeLoad;
+  const companyId = recipeCompanyId;
+  try {
+    const catalog = await api('sales-catalog');
+    if (pricingPanel.hidden || generation !== recipeLoad || catalog.companyId !== companyId || activeCompany?.id !== companyId) return;
+    savedRecipePrices = new Map(catalog.recipes.filter(item => item.prices).map(item => [item.id, item.prices]));
+  } catch (error) {
+    if (!pricingPanel.hidden && generation === recipeLoad) status.textContent = error.message;
     return;
   }
   pricingPicker.replaceChildren(...recipeData.recipes.map(recipe => new Option(recipe.name, recipe.id)));
@@ -1656,6 +1755,375 @@ rateForm.addEventListener('submit', async event => {
   } finally {
     button.disabled = false;
   }
+});
+
+const salesPlatforms = Object.keys(platformLabels);
+const saveProductPrices = get('save-product-prices');
+let savedRecipePrices = new Map();
+
+function formatSaleCents(value) {
+  const cents = BigInt(value);
+  return prices.format(cents / 100n).replace(/,00$/, ',' + String(cents % 100n).padStart(2, '0'));
+}
+function makeSalePrices(target, rates) {
+  if (!target || !salesPlatforms.every(key => validRate(rates[key]))) return null;
+  const values = salesPlatforms.map(key => [key, priceForRate(target, rates[key])]);
+  if (values.some(([, value]) => value > 999999999999n)) return null;
+  return Object.fromEntries(values.map(([key, value]) => [key, Number(value)]));
+}
+function pricingTarget(recipe, profit) {
+  const cost = recipe && recipeCost(recipe, recipeData.catalog);
+  if (!cost || !Number.isSafeInteger(profit) || profit < 0 || profit > 999999999) return null;
+  return addAmounts(cost.unit, [BigInt(profit), 1n]);
+}
+function paintSavedPrices() {
+  const saved = savedRecipePrices.get(pricingPicker.value);
+  get('pricing-saved').textContent = saved ? 'Preços vigentes no Caixa: ' +
+    salesPlatforms.map(key => platformLabels[key] + ' ' + formatSaleCents(saved[key])).join(' · ') : '';
+}
+saveProductPrices.addEventListener('click', async () => {
+  if (saveProductPrices.disabled) return;
+  const recipeId = pricingPicker.value;
+  const recipe = recipeData.recipes.find(item => item.id === recipeId);
+  const profit = pricingProfit.value.trim() ? decimalInteger(pricingProfit.value, 2) : null;
+  const values = makeSalePrices(pricingTarget(recipe, profit), readRates());
+  const status = get('rates-status');
+  const companyId = recipeCompanyId;
+  const priceStore = savedRecipePrices;
+  if (!values) {
+    status.textContent = 'Informe um lucro e taxas válidas pra salvar os preços.';
+    return;
+  }
+  saveProductPrices.disabled = true;
+  try {
+    await send('recipe-sale-prices', { companyId, recipeId, prices: values });
+    if (pricingPanel.hidden || activeCompany?.id !== companyId || priceStore !== savedRecipePrices) return;
+    savedRecipePrices.set(recipeId, values);
+    paintSavedPrices();
+    status.textContent = 'Preços de venda salvos.';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    saveProductPrices.disabled = false;
+  }
+});
+
+const comboPanel = get('combos-panel');
+const comboForm = get('combo-form');
+const comboGrid = get('combo-grid');
+const comboLines = get('combo-lines');
+const newCombo = get('new-combo');
+let comboCatalog;
+let comboRecipeData;
+let comboEditing;
+let comboGeneration = 0;
+let comboRowNumber = 0;
+
+function comboAmounts(items, recipeById, ingredients, productPrices) {
+  let cost = [0n, 1n];
+  const avulsos = Object.fromEntries(salesPlatforms.map(key => [key, 0n]));
+  if (!items.length || new Set(items.map(item => item.recipeId)).size !== items.length) return null;
+  for (const item of items) {
+    const recipe = recipeById.get(item.recipeId);
+    const saved = productPrices.get(item.recipeId);
+    const result = recipe && recipeCost(recipe, ingredients);
+    if (!saved || !result || !Number.isSafeInteger(item.units) || item.units < 1 || item.units > 1000) return null;
+    const units = BigInt(item.units);
+    cost = addAmounts(cost, fraction(result.unit[0] * units, result.unit[1]));
+    for (const key of salesPlatforms) avulsos[key] += BigInt(saved[key]) * units;
+  }
+  return { cost, avulsos };
+}
+
+function readCombo() {
+  return {
+    name: get('combo-name').value.trim(),
+    profitCents: decimalInteger(get('combo-profit').value, 2),
+    items: Array.from(comboLines.children, row => ({
+      recipeId: row.querySelector('select').value,
+      units: decimalInteger(row.querySelector('input').value, 0)
+    }))
+  };
+}
+function comboTotals(data) {
+  const catalog = comboCatalog.recipes;
+  const recipes = new Map(comboRecipeData.recipes.map(recipe => [recipe.id, recipe]));
+  const amount = comboAmounts(data.items, recipes, comboRecipeData.catalog, new Map(catalog.map(recipe => [recipe.id, recipe.prices])));
+  const profitValid = Number.isSafeInteger(data.profitCents) && data.profitCents >= 0 && data.profitCents <= 999999999;
+  const target = amount && profitValid ? addAmounts(amount.cost, [BigInt(data.profitCents), 1n]) : null;
+  return { amount, target, values: makeSalePrices(target, comboRecipeData.rates) };
+}
+function paintCombo() {
+  const { amount, target, values } = comboTotals(readCombo());
+  get('combo-cost').textContent = amount ? formatCost(amount.cost) : '—';
+  get('combo-target').textContent = target ? formatCost(target) : '—';
+  const rows = salesPlatforms.map(key => {
+    const row = document.createElement('tr');
+    for (const text of [platformLabels[key], amount ? formatSaleCents(amount.avulsos[key]) : '—', values ? formatSaleCents(values[key]) : '—']) {
+      const cell = document.createElement('td');
+      cell.textContent = text;
+      row.append(cell);
+    }
+    return row;
+  });
+  get('combo-prices').replaceChildren(...rows);
+}
+function addComboRow(item = {}) {
+  const row = document.createElement('div');
+  row.className = 'recipe-line combo-line';
+  const uid = 'combo-item-' + ++comboRowNumber;
+  const product = document.createElement('select');
+  product.required = true;
+  product.append(new Option('Escolha um produto', ''), ...comboCatalog.recipes.filter(recipe => recipe.prices).map(recipe => new Option(recipe.name, recipe.id)));
+  product.value = item.recipeId || '';
+  lineField(row, 'Produto', product, uid);
+  const units = document.createElement('input');
+  units.required = true;
+  units.inputMode = 'numeric';
+  units.maxLength = 4;
+  units.value = item.units || '1';
+  lineField(row, 'Quantidade', units, uid + '-units');
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'text-button remove-ingredient';
+  remove.setAttribute('aria-label', 'Remover produto do combo');
+  remove.textContent = '×';
+  remove.addEventListener('click', () => {
+    row.remove();
+    if (!comboLines.children.length) addComboRow();
+    paintCombo();
+  });
+  row.append(remove);
+  comboLines.append(row);
+  return product;
+}
+function openCombo(combo) {
+  comboEditing = combo;
+  get('combo-name').value = combo?.name || '';
+  get('combo-profit').value = combo ? moneyInput(combo.profitCents) : '';
+  get('combo-form-title').textContent = combo ? 'Editar combo' : 'Novo combo';
+  get('combo-form-status').textContent = '';
+  comboLines.replaceChildren();
+  for (const item of combo?.items || [{}]) addComboRow(item);
+  comboGrid.hidden = true;
+  get('combos-heading').hidden = true;
+  comboForm.hidden = false;
+  paintCombo();
+  get('combo-form-title').focus();
+}
+function showSavedCombos() {
+  comboForm.hidden = true;
+  get('combos-heading').hidden = false;
+  comboGrid.hidden = false;
+  const cards = comboCatalog.combos.map(combo => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'product-card recipe-card';
+    const details = document.createElement('span');
+    details.className = 'product-details';
+    const title = document.createElement('strong');
+    title.textContent = combo.name;
+    const subtitle = document.createElement('span');
+    subtitle.textContent = 'Loja · ' + formatSaleCents(combo.prices.store);
+    details.append(title, subtitle);
+    card.append(details);
+    card.addEventListener('click', () => openCombo(combo));
+    return card;
+  });
+  comboGrid.replaceChildren(newCombo, ...cards);
+}
+async function showCombos() {
+  showCompanyPane('combos-panel');
+  comboForm.hidden = true;
+  get('combos-heading').hidden = false;
+  comboGrid.hidden = false;
+  comboGrid.replaceChildren(newCombo);
+  get('combos-title').focus();
+  newCombo.disabled = true;
+  const status = get('combos-status');
+  const run = ++comboGeneration;
+  const companyId = activeCompany?.id;
+  status.textContent = 'Carregando…';
+  try {
+    const [catalog, recipes] = await Promise.all([api('sales-catalog'), api('recipes')]);
+    if (comboPanel.hidden || run !== comboGeneration || companyId !== activeCompany?.id ||
+        catalog.companyId !== companyId || recipes.companyId !== companyId) return;
+    comboCatalog = catalog;
+    comboRecipeData = recipes;
+    showSavedCombos();
+    newCombo.disabled = false;
+    status.textContent = '';
+  } catch (error) {
+    if (!comboPanel.hidden && run === comboGeneration) status.textContent = error.message;
+  }
+}
+newCombo.addEventListener('click', () => {
+  if (comboCatalog.recipes.some(recipe => recipe.prices)) openCombo(null);
+  else get('combos-status').textContent = 'Salve o preço de venda de um produto na Precificação antes de montar um combo.';
+});
+get('back-combos').addEventListener('click', () => {
+  showSavedCombos();
+  get('combos-title').focus();
+});
+get('add-combo-line').addEventListener('click', () => {
+  if (comboLines.children.length < 50) addComboRow().focus();
+});
+comboForm.addEventListener('input', paintCombo);
+comboForm.addEventListener('change', paintCombo);
+comboForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = comboForm.querySelector('[type="submit"]');
+  if (submit.disabled) return;
+  const data = readCombo();
+  const { values } = comboTotals(data);
+  const status = get('combo-form-status');
+  if (!data.name || !values) {
+    status.textContent = 'Confira o lucro e as quantidades. Para repetir um produto, aumente a quantidade na mesma linha.';
+    return;
+  }
+  const companyId = comboCatalog.companyId;
+  submit.disabled = true;
+  status.textContent = 'Salvando…';
+  try {
+    await send('combos', { ...data, id: comboEditing?.id, companyId, prices: values });
+    if (!comboPanel.hidden && activeCompany?.id === companyId) await showCombos();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+const cashPanel = get('cash-panel');
+const cashPlatform = get('cash-platform');
+const cashLines = get('cash-lines');
+const cartsByCompany = new Map();
+let cashCatalog;
+let cashGeneration = 0;
+cashPlatform.replaceChildren(...salesPlatforms.map(key => new Option(platformLabels[key], key)));
+
+function cashItems() {
+  return [
+    ...cashCatalog.recipes.filter(item => item.prices).map(item => ({ ...item, key: 'recipe:' + item.id, kind: 'recipe' })),
+    ...cashCatalog.combos.map(item => ({ ...item, key: 'combo:' + item.id, kind: 'combo' }))
+  ];
+}
+function cashTotal(entries, platform) {
+  return entries.reduce((sum, { item, units }) => sum + BigInt(item.prices[platform]) * BigInt(units), 0n);
+}
+function cartForCompany() {
+  if (!cartsByCompany.has(cashCatalog.companyId)) cartsByCompany.set(cashCatalog.companyId, new Map());
+  return cartsByCompany.get(cashCatalog.companyId);
+}
+function setCartUnits(key, delta) {
+  const cart = cartForCompany();
+  const count = Math.min(1000, (cart.get(key) || 0) + delta);
+  if (count > 0) cart.set(key, count);
+  else cart.delete(key);
+  paintCashCart();
+}
+function emptyCashMessage(text) {
+  const p = document.createElement('p');
+  p.className = 'cash-empty';
+  p.textContent = text;
+  return p;
+}
+function paintCashCatalog() {
+  const platform = cashPlatform.value;
+  const items = cashItems();
+  for (const [kind, id, fallback] of [
+    ['recipe', 'cash-products', 'Nenhum produto com preço salvo.'],
+    ['combo', 'cash-combos', 'Nenhum combo cadastrado.']
+  ]) {
+    const buttons = items.filter(item => item.kind === kind).map(item => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cash-item';
+      const title = document.createElement('strong');
+      title.textContent = item.name;
+      const price = document.createElement('span');
+      price.textContent = formatSaleCents(item.prices[platform]);
+      button.append(title, price);
+      button.addEventListener('click', () => setCartUnits(item.key, 1));
+      return button;
+    });
+    get(id).replaceChildren(...(buttons.length ? buttons : [emptyCashMessage(fallback)]));
+  }
+}
+function paintCashCart() {
+  const platform = cashPlatform.value;
+  const cart = cartForCompany();
+  const items = new Map(cashItems().map(item => [item.key, item]));
+  const entries = [];
+  for (const [key, units] of cart) {
+    const item = items.get(key);
+    if (item) entries.push({ key, item, units });
+    else cart.delete(key);
+  }
+  const rows = entries.map(({ key, item, units }) => {
+    const row = document.createElement('div');
+    row.className = 'cash-line';
+    const detail = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = item.name;
+    const subtotal = document.createElement('small');
+    const amount = BigInt(item.prices[platform]);
+    subtotal.textContent = units + ' × ' + formatSaleCents(amount) + ' = ' + formatSaleCents(amount * BigInt(units));
+    detail.append(title, subtotal);
+    const controls = document.createElement('div');
+    controls.className = 'cash-stepper';
+    for (const [symbol, delta, label] of [['−', -1, 'Diminuir'], ['+', 1, 'Aumentar']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = symbol;
+      button.setAttribute('aria-label', label + ' a quantidade de ' + item.name);
+      button.dataset.cartKey = key;
+      button.dataset.cartDelta = delta;
+      button.disabled = delta === 1 && units === 1000;
+      button.addEventListener('click', () => {
+        setCartUnits(key, delta);
+        const next = Array.from(cashLines.querySelectorAll('button')).find(control => control.dataset.cartKey === key && control.dataset.cartDelta === String(delta));
+        (next && !next.disabled ? next : get('cash-clear').disabled ? cashPlatform : get('cash-clear')).focus();
+      });
+      controls.append(button);
+    }
+    row.append(detail, controls);
+    return row;
+  });
+  cashLines.replaceChildren(...(rows.length ? rows : [emptyCashMessage('Adicione um produto ou combo.')]));
+  get('cash-total').textContent = formatSaleCents(cashTotal(entries, platform));
+  get('cash-clear').disabled = !entries.length;
+}
+async function showCash() {
+  showCompanyPane('cash-panel');
+  get('cash-title').focus();
+  const run = ++cashGeneration;
+  const companyId = activeCompany?.id;
+  const status = get('cash-status');
+  status.textContent = 'Carregando…';
+  get('cash-workspace').hidden = true;
+  try {
+    const result = await api('sales-catalog');
+    if (cashPanel.hidden || run !== cashGeneration || companyId !== activeCompany?.id || result.companyId !== companyId) return;
+    if (cashCatalog?.companyId !== companyId) cashPlatform.value = 'store';
+    cashCatalog = result;
+    status.textContent = '';
+    get('cash-workspace').hidden = false;
+    paintCashCatalog();
+    paintCashCart();
+  } catch (error) {
+    if (!cashPanel.hidden && run === cashGeneration) status.textContent = error.message;
+  }
+}
+cashPlatform.addEventListener('change', () => {
+  if (!cashCatalog || get('cash-workspace').hidden) return;
+  paintCashCatalog();
+  paintCashCart();
+});
+get('cash-clear').addEventListener('click', () => {
+  cartForCompany().clear();
+  paintCashCart();
+  cashPlatform.focus();
 });
 
 api('session').then(state => {
