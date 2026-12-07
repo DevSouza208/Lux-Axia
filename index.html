@@ -280,6 +280,42 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-weight select{padding-inline:10px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink);font:inherit}
 #product-photo{padding:9px;height:auto;min-height:49px}
 @media(max-width:720px){.company-empty .company-main:has(.products-panel:not([hidden])){padding-top:72px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-details{padding:10px}}
+
+.product-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
+.add-product{display:grid;align-content:center;justify-items:center;gap:10px;min-height:194px;padding:16px;color:var(--workspace-logo);background:var(--workspace-surface);border:1px dashed var(--line);border-radius:13px;cursor:pointer;font:inherit}
+.add-product span{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:11px;font-size:1.65rem;line-height:1}
+.add-product strong{font-size:.87rem}
+.add-product:hover,.product-upload:hover{border-color:var(--accent)}
+.products-panel:has(.product-form:not([hidden])) .products-heading{display:none}
+.product-form{width:min(100%,850px);padding:0;border:0;background:none}
+.product-form-heading{margin:0 0 24px}
+.product-form-heading button{display:inline-flex;align-items:center;gap:7px;padding:0 0 10px;color:var(--muted)}
+.product-form-heading button span{font-size:1.12rem}
+.product-form-heading h2{margin:3px 0 0}
+.product-editor{display:grid;grid-template-columns:minmax(170px,.78fr) minmax(0,1.22fr);gap:clamp(22px,4vw,44px);align-items:start}
+.product-information{padding:clamp(16px,3vw,26px);border:1px solid var(--line);border-radius:15px;background:var(--workspace-surface)}
+.product-information .company-fields{gap:12px}
+.product-form .product-actions{padding-top:14px;margin-top:2px;border-top:1px solid var(--line)}
+.product-price-field{position:relative}
+.product-price-field span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.product-price-field input{padding-left:40px}
+.product-upload{position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:4/3;border:1px dashed var(--line);border-radius:15px;background:var(--workspace-surface);color:var(--ink);cursor:pointer}
+.product-upload input{position:absolute;inset:0;z-index:2;width:100%;height:100%;opacity:0;cursor:pointer}
+.product-upload:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.product-upload img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.product-upload-label{display:grid;justify-items:center;gap:8px;padding:12px;position:relative;font-size:.86rem}
+.product-upload-label svg{width:24px;height:24px;color:var(--workspace-logo)}
+.product-upload:has(img:not([hidden])) .product-upload-label{align-self:end;justify-self:start;margin:10px;background:#111a16e8;color:#fff;border-radius:8px;padding:7px 10px}
+.product-upload:has(img:not([hidden])) .product-upload-label svg{display:none}
+#product-photo-hint{color:var(--muted);font-size:.8rem;margin:8px 0 0}
+@media(max-width:720px){
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .add-product{min-height:148px}
+  .product-editor{grid-template-columns:1fr;gap:18px}
+  .product-upload{max-height:205px}
+  .product-information .company-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:360px){.product-information .company-fields{grid-template-columns:1fr;gap:0}}
 </style>
 </head>
 <body>
@@ -381,20 +417,35 @@ html[data-theme] body{background:var(--workspace-bg)}
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
       <div class="products-heading">
         <h2 id="products-title" tabindex="-1">Produtos</h2>
-        <button type="button" id="new-product" class="submit">+ Novo produto</button>
       </div>
       <p id="products-status" class="notice" role="status"></p>
-      <div id="product-grid" class="product-grid"></div>
+      <div id="product-grid" class="product-grid">
+        <button type="button" id="new-product" class="add-product"><span aria-hidden="true">+</span><strong>Novo produto</strong></button>
+      </div>
       <form id="product-form" class="product-form" hidden>
-        <h3 id="product-form-title" tabindex="-1">Novo produto</h3>
-        <div class="field"><label for="product-name">Nome</label><input id="product-name" required maxlength="100"></div>
-        <div class="company-fields">
-          <div class="field"><label for="product-price">Preço (R$)</label><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div>
-          <div class="field"><label for="product-weight">Peso correspondente ao preço</label><div class="product-weight"><input id="product-weight" inputmode="decimal" placeholder="120" maxlength="12" required><select id="product-unit" aria-label="Unidade de peso"><option value="g">g</option><option value="kg">kg</option></select></div></div>
+        <div class="product-form-heading">
+          <button type="button" id="cancel-product" class="text-button"><span aria-hidden="true">←</span> Voltar aos produtos</button>
+          <h2 id="product-form-title" tabindex="-1">Novo produto</h2>
         </div>
-        <div class="field"><label for="product-photo">Foto (opcional)</label><input id="product-photo" type="file" accept="image/jpeg,image/png,image/webp"></div>
-        <p id="product-form-status" class="notice" role="status"></p>
-        <div class="product-actions"><button type="button" id="cancel-product" class="text-button">Cancelar</button><button type="submit" class="submit">Salvar produto</button></div>
+        <div class="product-editor">
+          <div class="product-photo-field">
+            <label class="product-upload" for="product-photo">
+              <input id="product-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="product-photo-hint">
+              <img id="product-photo-preview" alt="" hidden>
+              <span class="product-upload-label"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg><strong id="product-photo-action">Adicionar foto</strong></span>
+            </label>
+            <p id="product-photo-hint">Opcional · JPG, PNG ou WebP · Até 3 MB</p>
+          </div>
+          <div class="product-information">
+            <div class="field"><label for="product-name">Nome do produto</label><input id="product-name" required maxlength="100" placeholder="Ex. Geladinho de manga"></div>
+            <div class="company-fields">
+              <div class="field"><label for="product-price">Preço</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
+              <div class="field"><label for="product-weight">Peso</label><div class="product-weight"><input id="product-weight" inputmode="decimal" placeholder="120" maxlength="12" required><select id="product-unit" aria-label="Unidade de peso"><option value="g">g</option><option value="kg">kg</option></select></div></div>
+            </div>
+            <p id="product-form-status" class="notice" role="status"></p>
+            <div class="product-actions"><button type="submit" class="submit">Salvar produto</button></div>
+          </div>
+        </div>
       </form>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
@@ -844,6 +895,9 @@ const productPanel = get('products-panel');
 const productGrid = get('product-grid');
 const productForm = get('product-form');
 const productPhoto = get('product-photo');
+const newProduct = get('new-product');
+const photoPreview = get('product-photo-preview');
+let previewUrl;
 const prices = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const grams = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
 let editingProduct = null;
@@ -888,13 +942,13 @@ async function loadProducts() {
   const status = get('products-status');
   const generation = ++productLoad;
   const companyId = activeCompany?.id;
-  productGrid.replaceChildren();
+  productGrid.replaceChildren(newProduct);
   status.textContent = 'Carregando…';
   try {
     const result = await api('products');
     if (generation !== productLoad || productPanel.hidden || result.companyId !== companyId) return;
-    productGrid.replaceChildren(...result.products.map(productCard));
-    status.textContent = result.products.length ? '' : 'Você ainda não tem produtos cadastrados.';
+    productGrid.replaceChildren(newProduct, ...result.products.map(productCard));
+    status.textContent = '';
   } catch (error) {
     if (generation === productLoad && !productPanel.hidden) status.textContent = error.message;
   }
@@ -902,7 +956,7 @@ async function loadProducts() {
 function closeProductForm() {
   productForm.hidden = true;
   productGrid.hidden = false;
-  get('new-product').hidden = false;
+  setProductPhotoPreview();
 }
 function openProductForm(product) {
   if (productSaving) return;
@@ -916,7 +970,7 @@ function openProductForm(product) {
   productPhoto.value = '';
   get('product-form-status').textContent = '';
   productGrid.hidden = true;
-  get('new-product').hidden = true;
+  setProductPhotoPreview(product?.photo ? '/api/products/' + encodeURIComponent(product.id) + '/photo' : '');
   get('products-status').textContent = '';
   productForm.hidden = false;
   get('product-form-title').focus();
@@ -927,7 +981,29 @@ function showProducts() {
   get('products-title').focus();
   loadProducts();
 }
-get('new-product').addEventListener('click', () => openProductForm(null));
+function setProductPhotoPreview(source = '', temporary = false) {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = temporary ? source : '';
+  if (source) photoPreview.src = source;
+  else photoPreview.removeAttribute('src');
+  photoPreview.hidden = !source;
+  get('product-photo-action').textContent = source ? 'Trocar foto' : 'Adicionar foto';
+}
+photoPreview.addEventListener('error', () => setProductPhotoPreview());
+productPhoto.addEventListener('change', () => {
+  const file = productPhoto.files[0];
+  if (!file) return;
+  const status = get('product-form-status');
+  if (file.size > 3 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) {
+    status.textContent = 'Escolha uma foto JPG, PNG ou WebP de até 3 MB.';
+    productPhoto.value = '';
+    setProductPhotoPreview(editingProduct?.photo ? '/api/products/' + encodeURIComponent(editingProduct.id) + '/photo' : '');
+    return;
+  }
+  status.textContent = '';
+  setProductPhotoPreview(URL.createObjectURL(file), true);
+});
+newProduct.addEventListener('click', () => openProductForm(null));
 get('cancel-product').addEventListener('click', () => {
   closeProductForm();
   get('new-product').focus();
