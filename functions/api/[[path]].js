@@ -166,7 +166,7 @@ async function uploadImage(request, env, userId, kind) {
 }
 
 
-const productUnits = new Set(['g', 'kg', 'ml', 'L', 'un']);
+const productUnits = new Set(['g', 'kg', 'ml', 'L', 'un', 'par', 'duzia', 'pacote', 'caixa', 'cm', 'm', 'm2']);
 
 function productView(row) {
   const unit = row.quantity_unit ?? (row.weight_grams >= 1000 ? 'kg' : 'g');

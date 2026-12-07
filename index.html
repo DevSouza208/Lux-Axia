@@ -475,7 +475,7 @@ html[data-theme] body{background:var(--workspace-bg)}
             <div class="field"><label for="product-category">Categoria (opcional)</label><input id="product-category" list="product-categories" maxlength="60" placeholder="Ex. Geladinhos"><datalist id="product-categories"></datalist></div>
             <div class="company-fields">
               <div class="field"><label for="product-price">Preço</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
-              <div class="field"><label for="product-quantity">Quantidade</label><div class="product-quantity"><input id="product-quantity" inputmode="decimal" placeholder="1" maxlength="12" required><select id="product-unit" aria-label="Unidade de medida"><option value="un">un.</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option></select></div></div>
+              <div class="field"><label for="product-quantity">Quantidade</label><div class="product-quantity"><input id="product-quantity" inputmode="decimal" placeholder="1" maxlength="12" required><select id="product-unit" aria-label="Unidade de medida"><optgroup label="Contagem e embalagem"><option value="un">un.</option><option value="par">Par</option><option value="duzia">Dúzia</option><option value="pacote">Pacote</option><option value="caixa">Caixa</option></optgroup><optgroup label="Peso"><option value="g">g</option><option value="kg">kg</option></optgroup><optgroup label="Volume"><option value="ml">ml</option><option value="L">L</option></optgroup><optgroup label="Comprimento e área"><option value="cm">cm</option><option value="m">m</option><option value="m2">m²</option></optgroup></select></div></div>
             </div>
             <p id="product-form-status" class="notice" role="status"></p>
             <div class="product-actions"><button type="submit" class="submit">Salvar produto</button></div>
@@ -945,10 +945,13 @@ function decimalInteger(value, places) {
   return Number(match[1]) * 10 ** places + Number((match[2] || '').padEnd(places, '0'));
 }
 function quantityDecimals(unit) {
-  return unit === 'kg' || unit === 'L' ? 3 : 0;
+  return ['kg', 'L', 'm', 'm2'].includes(unit) ? 3 : 0;
 }
 function formatProductQuantity(base, unit) {
-  return grams.format(base / 10 ** quantityDecimals(unit)) + ' ' + (unit === 'un' ? 'un.' : unit);
+  const labels = { un: 'un.', par: ['par', 'pares'], duzia: ['dúzia', 'dúzias'], pacote: ['pacote', 'pacotes'], caixa: ['caixa', 'caixas'], m2: 'm²' };
+  const quantity = base / 10 ** quantityDecimals(unit);
+  const label = labels[unit];
+  return grams.format(quantity) + ' ' + (Array.isArray(label) ? label[Number(quantity !== 1)] : label || unit);
 }
 function productCard(product) {
   const card = document.createElement('button');
@@ -1136,7 +1139,7 @@ productForm.addEventListener('submit', async event => {
   const photo = productPhoto.files[0];
   if (!name || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
       !Number.isSafeInteger(quantityBase) || quantityBase < 1 || quantityBase > 999999999) {
-    status.textContent = 'Informe um nome, um preço e uma quantidade válidos. Use até três casas decimais em kg ou L, e números inteiros nas demais unidades.';
+    status.textContent = 'Informe um nome, um preço e uma quantidade válidos. Use até três casas decimais em kg, L, m ou m², e números inteiros nas demais unidades.';
     return;
   }
   if (photo && (photo.size > 3 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(photo.type))) {
