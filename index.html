@@ -580,10 +580,20 @@ html[data-theme] body{background:var(--workspace-bg)}
 #flow-pages:not([hidden]){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;font-size:.8rem;margin-top:8px}
 
 #cash-flow-panel .flow-totals{grid-template-columns:repeat(3,minmax(0,1fr))}
-.customer-layout{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,1.8fr);gap:12px;align-items:start}
 .customer-rows{display:grid;gap:6px;margin-top:10px}
 .customer-rows button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);text-align:left;font:inherit;font-size:.85rem;cursor:pointer;overflow-wrap:anywhere}
-.customer-rows button[aria-pressed=true]{border-color:var(--workspace-logo)}
+.customer-rows button:hover{border-color:var(--workspace-logo)}
+.customer-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.customer-toolbar .field{margin:0;min-width:0}
+.customer-toolbar .field:first-child{width:min(100%,320px)}
+.customer-toolbar select,.customer-toolbar input{height:40px;min-height:40px;font-size:.86rem}
+#customers-panel{width:min(100%,960px)}
+#customers-panel .recipe-heading h2{margin:0;overflow-wrap:anywhere}
+#customers-panel .recipe-heading .submit{background:var(--company-button,#087f5b);color:var(--company-on-button,#fff);box-shadow:none}
+#customers-back{margin-bottom:9px}
+#customers-detail .customer-contact{margin:5px 0 0}
+.customer-row-balance{display:grid;text-align:right;flex:none}
+.customer-row-balance small{margin:0}
 .customer-rows small,.customer-contact{display:block;color:var(--muted);margin-top:3px}
 .customer-debt-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #customers-panel .recipe-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -596,7 +606,6 @@ html[data-theme] body{background:var(--workspace-bg)}
 #customer-form-dialog .submit,#customer-paid-dialog .submit{font-size:.85rem;min-height:37px}
 #checkout-deferred select{width:100%;min-height:38px;background:var(--workspace-field);color:var(--workspace-text);border:1px solid var(--workspace-edge);border-radius:8px;padding-inline:7px}
 #checkout-deferred .customer-debt-actions{margin-top:8px}
-@media(max-width:650px){.customer-layout{grid-template-columns:1fr}}
 @media(max-width:470px){#cash-flow-panel .flow-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .catalog-loading-card{min-width:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--workspace-surface);pointer-events:none}
@@ -950,20 +959,29 @@ html[data-theme] body{background:var(--workspace-bg)}
       </div>
     </section>
 
-    <section id="customers-panel" class="recipe-workspace" hidden aria-labelledby="customers-title">
-      <div class="recipe-heading"><h2 id="customers-title" tabindex="-1">Clientes</h2><button id="customers-new" type="button" class="submit">Novo cliente</button></div>
-      <p id="customers-status" class="notice" role="status"></p>
-      <div class="customer-layout">
-        <section class="recipe-fields">
+    <section id="customers-panel" class="recipe-workspace" hidden aria-label="Clientes">
+      <div id="customers-directory">
+        <div class="recipe-heading"><h2 id="customers-title" tabindex="-1">Clientes</h2><button id="customers-new" type="button" class="submit">Novo cliente</button></div>
+        <div class="customer-toolbar">
           <div class="field"><label for="customers-search">Buscar cliente</label><input type="search" id="customers-search" placeholder="Nome ou telefone"></div>
-          <div class="customer-rows" id="customers-list"></div>
-        </section>
-        <section class="recipe-summary" aria-labelledby="customer-name">
-          <h3 id="customer-name">Selecione um cliente</h3>
-          <p class="customer-contact" id="customer-contact" hidden></p>
+          <div class="field"><label for="customers-sort">Ordenar por</label><select id="customers-sort">
+            <option value="az">Nome (A–Z)</option><option value="za">Nome (Z–A)</option>
+            <option value="highest">Maior saldo em aberto</option><option value="lowest">Menor saldo em aberto</option>
+          </select></div>
+        </div>
+        <div class="customer-rows" id="customers-list"></div>
+      </div>
+      <div id="customers-detail" hidden>
+        <button type="button" class="text-button" id="customers-back">← Voltar aos clientes</button>
+        <header class="recipe-heading">
+          <div><h2 id="customer-name" tabindex="-1"></h2><p class="customer-contact" id="customer-contact" hidden></p></div>
+        </header>
+        <section class="recipe-summary" aria-labelledby="customer-debts-title">
+          <h3 id="customer-debts-title">Dívidas e pagamentos</h3>
           <div id="customer-debts"></div>
         </section>
       </div>
+      <p id="customers-status" class="notice" role="status"></p>
     </section>
     <p class="notice" id="workspace-status" role="status"></p>
   </div>
@@ -2938,7 +2956,9 @@ const checkoutDeferred = get('checkout-deferred');
 const checkoutCustomer = get('checkout-customer');
 const checkoutSaveDebt = get('checkout-save-debt');
 let customerDirectory;
-let selectedCustomer;
+const customerSort = get('customers-sort');
+const customerDirectoryView = get('customers-directory');
+const customerDetailView = get('customers-detail');
 let customerViewGeneration = 0;
 let checkoutCustomerGeneration = 0;
 let customerSource;
@@ -2959,10 +2979,18 @@ function renderCustomers() {
   if (!query && customerDirectory?.legacy.count) {
     rows.push({ id: 'legacy', name: 'Vendas sem cliente', pending: customerDirectory.legacy.pending });
   }
+  rows.sort((a, b) => {
+    const byName = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+    if (customerSort.value === 'az') return byName;
+    if (customerSort.value === 'za') return -byName;
+    const difference = BigInt(a.pending) - BigInt(b.pending);
+    if (difference === 0n) return byName;
+    return (difference > 0n ? 1 : -1) * (customerSort.value === 'highest' ? -1 : 1);
+  });
   get('customers-list').replaceChildren(...(rows.length ? rows.map(row => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.setAttribute('aria-pressed', String(row.id === selectedCustomer));
+    button.dataset.customerId = row.id;
     const identity = document.createElement('span');
     identity.textContent = row.name;
     if (row.phone) {
@@ -2972,8 +3000,12 @@ function renderCustomers() {
     }
     const pending = document.createElement('strong');
     pending.textContent = formatSaleCents(row.pending);
-    pending.title = 'Total em aberto';
-    button.append(identity, pending);
+    const balance = document.createElement('span');
+    balance.className = 'customer-row-balance';
+    const caption = document.createElement('small');
+    caption.textContent = 'Em aberto';
+    balance.append(pending, caption);
+    button.append(identity, balance);
     button.addEventListener('click', () => showCustomer(row.id));
     return button;
   }) : [emptyCashMessage(query ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado.')]));
@@ -2982,7 +3014,8 @@ function renderCustomers() {
 async function showCustomer(id) {
   const generation = ++customerViewGeneration;
   const companyId = activeCompany?.id;
-  selectedCustomer = id;
+  customerDirectoryView.hidden = Boolean(id);
+  customerDetailView.hidden = !id;
   renderCustomers();
   const heading = get('customer-name');
   const contact = get('customer-contact');
@@ -2990,7 +3023,12 @@ async function showCustomer(id) {
   contact.hidden = true;
   debts.replaceChildren();
   heading.textContent = id ? 'Carregando…' : 'Selecione um cliente';
-  if (!id) return;
+  if (!id) {
+    get('customers-title').focus();
+    return;
+  }
+  get('customers-back').dataset.customerId = id;
+  heading.focus();
   try {
     const data = await api('customers?id=' + encodeURIComponent(id));
     if (customersPanel.hidden || companyId !== activeCompany?.id || data.companyId !== companyId || generation !== customerViewGeneration) return;
@@ -3046,7 +3084,11 @@ async function refreshCustomers(id) {
 
 function showCustomers() {
   showCompanyPane('customers-panel');
-  selectedCustomer = customerDirectory = null;
+  customerDirectory = null;
+  ++customerViewGeneration;
+  customerDirectoryView.hidden = false;
+  customerDetailView.hidden = true;
+  customerSort.value = 'az';
   get('customers-list').replaceChildren();
   get('customer-debts').replaceChildren();
   get('customer-contact').hidden = true;
@@ -3056,6 +3098,13 @@ function showCustomers() {
   refreshCustomers(null);
 }
 customersSearch.addEventListener('input', renderCustomers);
+customerSort.addEventListener('change', renderCustomers);
+get('customers-back').addEventListener('click', () => {
+  const previous = get('customers-back').dataset.customerId;
+  customersStatus.textContent = '';
+  showCustomer(null);
+  [...get('customers-list').querySelectorAll('button')].find(button => button.dataset.customerId === previous)?.focus();
+});
 
 async function loadCheckoutCustomers(id = '') {
   const generation = ++checkoutCustomerGeneration;
