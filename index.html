@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Lux Axia · Acesso</title>
+<style>
+:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;color-scheme:dark;--page:#141918;--panel:#212927;--field:#293230;--ink:#f5f7f3;--muted:#b0bdb7;--line:#52605a;--accent:#78dab1;--button:#78dab1;--on:#10231b;--paper:#f3f5ef;--paper-ink:#1b2420}
+[data-theme=light]{color-scheme:light;--page:#ebefea;--panel:#fff;--field:#f5f7f3;--ink:#1b2420;--muted:#52635b;--line:#aab9af;--accent:#086849;--button:#087f5b;--on:#fff;--paper:#202a26;--paper-ink:#f5f7f3}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);min-height:100svh;display:grid;place-items:center;padding:32px}
+.shell{width:min(100%,1040px);min-height:645px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border-radius:25px;background:var(--panel);box-shadow:0 20px 65px #080e0b32}
+.hero{position:relative;isolation:isolate;background:var(--paper);color:var(--paper-ink);border-bottom-right-radius:88px;padding:44px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.wordmark{display:inline-flex;align-items:center;gap:10px;font-size:.87rem;font-weight:750;letter-spacing:.15em}.mark{background:#087f5b;color:white;border-radius:10px;width:34px;height:34px;display:grid;place-items:center;font-weight:650;font-size:1.22rem;letter-spacing:0}
+.hero h1{font-size:clamp(2.7rem,5vw,4.8rem);line-height:.95;letter-spacing:-.085em;margin:0 0 19px;font-weight:720;max-width:6.5ch}.hero p{font-size:.96rem;line-height:1.55;max-width:31ch;margin:0;opacity:.82}
+.art{position:absolute;z-index:-1;inset:12% -26% auto auto;width:88%;aspect-ratio:1;opacity:.58;transform:rotate(-24deg);pointer-events:none}
+.art i{position:absolute;inset:var(--inset);border:1px solid #4c9a79;border-radius:26% 48% 40% 50%}
+.panel{position:relative;display:grid;align-items:center;padding:84px 60px 58px}.theme{position:absolute;top:25px;right:26px;width:43px;height:43px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer;display:grid;place-items:center}
+h2{font-size:clamp(2rem,4vw,2.8rem);letter-spacing:-.062em;line-height:1.02;margin:0 0 10px}.intro{color:var(--muted);line-height:1.5;margin:0 0 31px}.field{display:grid;gap:8px;margin-bottom:19px}label{font-size:.88rem;font-weight:650}.input{position:relative}input:not([type=checkbox]){width:100%;height:49px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;font-size:16px}input::placeholder{color:var(--muted)}#password{padding-right:82px}
+button{font:inherit}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.show{position:absolute;right:6px;top:4px;bottom:4px;padding:0 8px}.text-button{border:0;background:transparent;color:var(--accent);cursor:pointer;font-size:.86rem;font-weight:650}.text-button:hover{text-decoration:underline}.options{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end;margin:1px 0 23px}.options button{padding:0;min-height:25px}
+.submit{border:0;border-radius:10px;background:var(--button);color:var(--on);height:50px;width:100%;font-weight:750;cursor:pointer}.submit:hover{filter:brightness(.94)}.footer{text-align:center;color:var(--muted);font-size:.9rem;margin:23px 0 0}.footer button{padding:5px}.notice{color:var(--muted);font-size:.85rem;line-height:1.45;margin:12px 0 0}.notice:empty,[hidden]{display:none!important}
+@media(max-width:720px){body{display:block;padding:0;background:var(--panel)}.shell{position:relative;display:block;min-height:100svh;border-radius:0;box-shadow:none}.hero{min-height:235px;border-radius:0 0 0 62px;padding:26px 27px 28px;gap:38px}.hero h1{font-size:clamp(2.45rem,10vw,3.4rem);max-width:10ch;margin-bottom:9px}.hero p{font-size:.86rem}.panel{position:static;padding:36px 27px 45px}.theme{top:26px;right:23px;border-color:currentColor;color:var(--paper-ink);z-index:2}.art{width:62%;inset:-38% -13% auto auto}.intro{margin-bottom:25px}}
+@media(max-width:350px){.hero{padding-inline:20px}.panel{padding-inline:20px}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="hero">
+    <div class="wordmark"><span class="mark" aria-hidden="true">×</span>LUX AXIA</div>
+    <div class="art" aria-hidden="true"><i style="--inset:0%"></i><i style="--inset:7%"></i><i style="--inset:14%"></i><i style="--inset:21%"></i><i style="--inset:28%"></i><i style="--inset:35%"></i></div>
+    <div><h1>Do custo à venda.</h1><p>Organize suas lojas e descubra quanto cobrar em cada canal.</p></div>
+  </header>
+  <section class="panel" aria-labelledby="title">
+    <button class="theme" id="theme" type="button" aria-label="Ativar tema claro" title="Alternar tema">☼</button>
+    <div>
+      <h2 id="title">Bem-vindo de volta.</h2>
+      <p class="intro" id="intro">Entre para acessar suas lojas.</p>
+      <form id="auth">
+        <div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></div>
+        <div class="field" id="password-field"><label for="password">Senha</label><div class="input"><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha" required><button class="text-button show" id="toggle-password" type="button" aria-controls="password" aria-pressed="false">Mostrar</button></div></div>
+        <div class="options" id="options"><button class="text-button" id="forgot" type="button">Esqueci minha senha</button></div>
+        <button type="submit" class="submit" id="submit">Entrar</button>
+        <p class="notice" id="notice" role="status"></p>
+      </form>
+      <p class="footer"><span id="footer-copy">Primeira vez por aqui?</span> <button class="text-button" id="switch-mode" type="button">Criar conta</button></p>
+    </div>
+  </section>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const root = document.documentElement;
+const theme = get('theme');
+function setTheme(value) {
+  root.dataset.theme = value;
+  const dark = value === 'dark';
+  theme.textContent = dark ? '☼' : '☾';
+  theme.setAttribute('aria-label', dark ? 'Ativar tema claro' : 'Ativar tema noturno');
+}
+try { setTheme(localStorage.getItem('axia-theme') || 'dark'); } catch { setTheme('dark'); }
+theme.addEventListener('click', () => {
+  setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  try { localStorage.setItem('axia-theme', root.dataset.theme); } catch {}
+});
+const password = get('password');
+const toggle = get('toggle-password');
+function showPassword(show) {
+  password.type = show ? 'text' : 'password';
+  toggle.textContent = show ? 'Ocultar' : 'Mostrar';
+  toggle.setAttribute('aria-pressed', String(show));
+}
+toggle.addEventListener('click', () => showPassword(password.type === 'password'));
+let mode = 'login';
+const copy = {
+  login: ['Bem-vindo de volta.', 'Entre para acessar suas lojas.', 'Entrar', 'Primeira vez por aqui?', 'Criar conta'],
+  register: ['Crie sua conta.', 'Comece a organizar suas lojas.', 'Criar conta', 'Já tem uma conta?', 'Voltar para o login'],
+  recover: ['Recupere sua senha.', 'Informe o e-mail da sua conta.', 'Enviar link', '', 'Voltar para o login']
+};
+function setMode(next) {
+  mode = next;
+  const ids = ['title', 'intro', 'submit', 'footer-copy', 'switch-mode'];
+  for (const [index, id] of ids.entries()) get(id).textContent = copy[next][index];
+  get('password-field').hidden = next === 'recover';
+  get('options').hidden = next !== 'login';
+  password.required = next !== 'recover';
+  password.autocomplete = next === 'register' ? 'new-password' : 'current-password';
+  password.value = '';
+  showPassword(false);
+  get('notice').textContent = '';
+  get('email').focus();
+}
+get('switch-mode').addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
+get('forgot').addEventListener('click', () => setMode('recover'));
+get('auth').addEventListener('submit', event => {
+  event.preventDefault();
+  password.value = '';
+  showPassword(false);
+  get('notice').textContent = 'Esta é uma prévia visual. O acesso à conta ainda está em desenvolvimento.';
+});
+</script>
+</body>
+</html>
