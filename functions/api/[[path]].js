@@ -173,7 +173,7 @@ function productView(row) {
   const quantityBase = row.weight_grams;
   return {
     id: row.id, name: row.name, priceCents: row.price_cents,
-    quantityBase, unit, category: row.category, photo: Boolean(row.photo_key),
+    quantityBase, unit, category: row.category, description: row.description, photo: Boolean(row.photo_key),
     ...(['g', 'kg'].includes(unit) ? { weightGrams: quantityBase } : {})
   };
 }
@@ -215,6 +215,10 @@ async function handleProducts({ request, env }, route, company) {
     const unit = data.unit === undefined ? 'g' : data.unit;
     const quantityBase = data.quantityBase ?? data.weightGrams;
     const category = typeof data.category === 'string' ? data.category.trim().replace(/\s+/gu, ' ').normalize('NFC') : null;
+    const description = typeof data.description === 'string' ? data.description.trim() : null;
+    if (data.description !== undefined && (description === null || description.length > 1000)) {
+      return problem('Use uma descrição com até 1.000 caracteres.');
+    }
     if (data.category !== undefined && (category === null || category.length > 60)) return problem('Use uma categoria com até 60 caracteres.');
     if (!name || name.length > 100 || !Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 999999999 ||
         !productUnits.has(unit) || !Number.isSafeInteger(quantityBase) || quantityBase < 1 || quantityBase > 999999999) {
@@ -222,12 +226,12 @@ async function handleProducts({ request, env }, route, company) {
     }
     if (id !== undefined && (typeof id !== 'string' || id.length > 64)) return problem('Produto inválido.');
     if (id !== undefined) {
-      const result = await db.prepare(`UPDATE products SET name = ?, price_cents = ?, weight_grams = ?, quantity_unit = ?, category = coalesce(?, category) WHERE id = ? AND company_id = ? AND (? OR quantity_unit IS NULL OR quantity_unit IN ('g', 'kg')) RETURNING *`)
-        .bind(name, priceCents, quantityBase, unit, category, id, company.id, data.unit !== undefined ? 1 : 0).first();
+      const result = await db.prepare(`UPDATE products SET name = ?, price_cents = ?, weight_grams = ?, quantity_unit = ?, category = coalesce(?, category), description = coalesce(?, description) WHERE id = ? AND company_id = ? AND (? OR quantity_unit IS NULL OR quantity_unit IN ('g', 'kg')) RETURNING *`)
+        .bind(name, priceCents, quantityBase, unit, category, description, id, company.id, data.unit !== undefined ? 1 : 0).first();
       return result ? json({ product: productView(result) }) : problem('Produto não encontrado.', 404);
     }
-    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams, quantity_unit, category) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *')
-      .bind(crypto.randomUUID(), company.id, name, priceCents, quantityBase, unit, category ?? '').first();
+    const result = await db.prepare('INSERT INTO products (id, company_id, name, price_cents, weight_grams, quantity_unit, category, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+      .bind(crypto.randomUUID(), company.id, name, priceCents, quantityBase, unit, category ?? '', description ?? '').first();
     return json({ product: productView(result) }, 201);
   }
 

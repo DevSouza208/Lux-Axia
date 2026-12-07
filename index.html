@@ -346,6 +346,10 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-measure label{align-self:end}
 .product-measure select{min-width:0;padding-inline:8px;text-overflow:ellipsis}
 @media(min-width:521px){.product-measure .field{grid-template-rows:auto 49px}}
+.product-description-field{margin-top:18px;margin-bottom:0}
+.product-description-field textarea{width:100%;min-width:0;min-height:105px;resize:vertical;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:11px 12px;font:inherit;font-size:16px;line-height:1.5}
+.product-description-field textarea::placeholder{color:var(--muted)}
+.product-description-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -473,6 +477,7 @@ html[data-theme] body{background:var(--workspace-bg)}
               <span class="product-upload-label"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg><strong id="product-photo-action">Adicionar foto</strong></span>
             </label>
             <p id="product-photo-hint">Opcional · JPG, PNG ou WebP · Até 3 MB</p>
+            <div class="field product-description-field"><label for="product-description">Descrição (opcional)</label><textarea id="product-description" rows="4" maxlength="1000" placeholder="Detalhes sobre o produto"></textarea></div>
           </div>
           <div class="product-information">
             <div class="field"><label for="product-name">Nome do produto</label><input id="product-name" required maxlength="100" placeholder="Ex. Geladinho de manga"></div>
@@ -1106,6 +1111,7 @@ function openProductForm(product) {
   editingProduct = product;
   get('product-form-title').textContent = product ? 'Editar produto' : 'Novo produto';
   get('product-name').value = product?.name || '';
+  get('product-description').value = product?.description || '';
   get('product-category').value = product?.category || '';
   get('product-price').value = product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '';
   const unit = product?.unit || 'un';
@@ -1159,6 +1165,7 @@ productForm.addEventListener('submit', async event => {
   const status = get('product-form-status');
   const name = get('product-name').value.trim();
   const category = get('product-category').value;
+  const description = get('product-description').value.trim();
   const priceCents = decimalInteger(get('product-price').value, 2);
   const unit = get('product-unit').value;
   const quantityBase = decimalInteger(get('product-quantity').value, quantityDecimals(unit));
@@ -1179,7 +1186,7 @@ productForm.addEventListener('submit', async event => {
   status.textContent = 'Salvando…';
   let saved;
   try {
-    const result = await send('products', { id: editingProduct?.id, companyId, name, category, priceCents, quantityBase, unit });
+    const result = await send('products', { id: editingProduct?.id, companyId, name, category, description, priceCents, quantityBase, unit });
     saved = result.product;
     editingProduct = saved;
     if (photo) {
