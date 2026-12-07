@@ -389,7 +389,7 @@ html[data-theme] body{background:var(--workspace-bg)}
     </div>
     <nav id="company-navigation" class="company-navigation" aria-label="Área da empresa" hidden>
       <button type="button" data-section="0" aria-current="page" title="Início" aria-label="Início"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span class="sidebar-label">Início</span></button>
-      <button type="button" data-section="2" title="Produtos" aria-label="Produtos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10m-4-16 9 4"/></svg><span class="sidebar-label">Produtos</span></button>
+      <button type="button" data-section="2" title="Insumos" aria-label="Insumos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10m-4-16 9 4"/></svg><span class="sidebar-label">Insumos</span></button>
       <button type="button" data-section="3" title="Plataformas" aria-label="Plataformas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 1 4 4h-3m-1-2a4 4 0 1 1-4-4h3m-3 3h8"/></svg><span class="sidebar-label">Plataformas</span></button>
       <button type="button" data-section="4" title="Simulador" aria-label="Simulador"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span class="sidebar-label">Simulador</span></button>
     </nav>
@@ -450,24 +450,24 @@ html[data-theme] body{background:var(--workspace-bg)}
     </section>
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
       <div class="products-heading">
-        <h2 id="products-title" tabindex="-1">Produtos</h2>
+        <h2 id="products-title" tabindex="-1">Insumos</h2>
       </div>
       <div id="product-toolbar" class="product-toolbar">
         <label for="product-category-filter">Categoria<select id="product-category-filter"><option value="">Todas</option></select></label>
         <label for="product-sort">Ordenar por<select id="product-sort"><option value="az">Nome (A–Z)</option><option value="za">Nome (Z–A)</option><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="category">Categoria</option></select></label>
-        <div class="product-views" role="group" aria-label="Visualizar produtos">
+        <div class="product-views" role="group" aria-label="Visualizar insumos">
           <button type="button" data-product-view="grid" aria-pressed="true" title="Miniaturas" aria-label="Miniaturas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
           <button type="button" data-product-view="list" aria-pressed="false" title="Lista" aria-label="Lista"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 5h12M8 12h12M8 19h12M4 5h.1M4 12h.1M4 19h.1"/></svg></button>
         </div>
       </div>
       <p id="products-status" class="notice" role="status"></p>
       <div id="product-grid" class="product-grid">
-        <button type="button" id="new-product" class="add-product"><span aria-hidden="true">+</span><strong>Novo produto</strong></button>
+        <button type="button" id="new-product" class="add-product"><span aria-hidden="true">+</span><strong>Novo insumo</strong></button>
       </div>
       <form id="product-form" class="product-form" hidden>
         <div class="product-form-heading">
-          <button type="button" id="cancel-product" class="text-button"><span aria-hidden="true">←</span> Voltar aos produtos</button>
-          <h2 id="product-form-title" tabindex="-1">Novo produto</h2>
+          <button type="button" id="cancel-product" class="text-button"><span aria-hidden="true">←</span> Voltar aos insumos</button>
+          <h2 id="product-form-title" tabindex="-1">Novo insumo</h2>
         </div>
         <div class="product-editor">
           <div class="product-photo-field">
@@ -477,13 +477,13 @@ html[data-theme] body{background:var(--workspace-bg)}
               <span class="product-upload-label"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg><strong id="product-photo-action">Adicionar foto</strong></span>
             </label>
             <p id="product-photo-hint">Opcional · JPG, PNG ou WebP · Até 3 MB</p>
-            <div class="field product-description-field"><label for="product-description">Descrição (opcional)</label><textarea id="product-description" rows="4" maxlength="1000" placeholder="Detalhes sobre o produto"></textarea></div>
+            <div class="field product-description-field"><label for="product-description">Descrição (opcional)</label><textarea id="product-description" rows="4" maxlength="1000" placeholder="Detalhes sobre o insumo"></textarea></div>
           </div>
           <div class="product-information">
-            <div class="field"><label for="product-name">Nome do produto</label><input id="product-name" required maxlength="100" placeholder="Ex. Geladinho de manga"></div>
+            <div class="field"><label for="product-name">Nome do insumo</label><input id="product-name" required maxlength="100" placeholder="Ex. Leite condensado"></div>
             <div class="field"><label for="product-category">Categoria (opcional)</label><input id="product-category" list="product-categories" maxlength="60" placeholder="Ex. Geladinhos"><datalist id="product-categories"></datalist></div>
             <div class="product-price-row">
-              <div class="field"><label for="product-price">Preço</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
+              <div class="field"><label for="product-price">Preço de compra</label><div class="product-price-field"><span aria-hidden="true">R$</span><input id="product-price" inputmode="decimal" placeholder="0,00" maxlength="12" required></div></div>
             </div>
             <div class="company-fields product-measure">
               <div class="field"><label for="product-measure">Tipo de medida</label><select id="product-measure"><option value="count">Contagem</option><option value="weight">Peso</option><option value="volume">Volume</option><option value="size">Comprimento e área</option></select></div>
@@ -491,7 +491,7 @@ html[data-theme] body{background:var(--workspace-bg)}
               <div class="field"><label for="product-unit">Unidade de medida</label><select id="product-unit"><option value="un">un.</option></select></div>
             </div>
             <p id="product-form-status" class="notice" role="status"></p>
-            <div class="product-actions"><button type="submit" class="submit">Salvar produto</button></div>
+            <div class="product-actions"><button type="submit" class="submit">Salvar insumo</button></div>
           </div>
         </div>
       </form>
@@ -1053,7 +1053,7 @@ function renderProducts() {
   const visible = catalog.filter(product => !filter || categoryKey(product.category) === filter)
     .sort((a, b) => compare(a, b) || orderProducts.az(a, b));
   productGrid.replaceChildren(newProduct, ...visible.map(productCard));
-  get('products-status').textContent = filter && !visible.length ? 'Nenhum produto nesta categoria.' : '';
+  get('products-status').textContent = filter && !visible.length ? 'Nenhum insumo nesta categoria.' : '';
 }
 function setProductView(mode) {
   const view = mode === 'list' ? 'list' : 'grid';
@@ -1109,7 +1109,7 @@ function closeProductForm() {
 function openProductForm(product) {
   if (productSaving) return;
   editingProduct = product;
-  get('product-form-title').textContent = product ? 'Editar produto' : 'Novo produto';
+  get('product-form-title').textContent = product ? 'Editar insumo' : 'Novo insumo';
   get('product-name').value = product?.name || '';
   get('product-description').value = product?.description || '';
   get('product-category').value = product?.category || '';
@@ -1200,7 +1200,8 @@ productForm.addEventListener('submit', async event => {
       await loadProducts();
     }
   } catch (error) {
-    status.textContent = saved ? 'Produto salvo. A foto não foi enviada. ' + error.message : error.message;
+    const message = error.message.replaceAll('Produtos', 'Insumos').replaceAll('Produto', 'Insumo');
+    status.textContent = saved ? 'Insumo salvo. A foto não foi enviada. ' + message : message;
   } finally {
     productSaving = false;
     buttons.forEach(button => { button.disabled = false; });
