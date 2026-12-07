@@ -598,6 +598,19 @@ html[data-theme] body{background:var(--workspace-bg)}
 #checkout-deferred .customer-debt-actions{margin-top:8px}
 @media(max-width:650px){.customer-layout{grid-template-columns:1fr}}
 @media(max-width:470px){#cash-flow-panel .flow-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.catalog-loading-card{min-width:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--workspace-surface);pointer-events:none}
+.catalog-loading-image,.catalog-loading-line{background:var(--field);animation:catalog-loading 1.2s ease-in-out infinite alternate}
+.catalog-loading-image{aspect-ratio:1}
+.catalog-loading-details{display:grid;gap:6px;padding:10px}
+.catalog-loading-line{height:9px;width:65%;border-radius:5px}
+.catalog-loading-line:last-child{width:45%}
+.product-grid[data-view=list] .catalog-loading-card{display:flex;align-items:center;gap:12px;padding:8px 12px}
+.product-grid[data-view=list] .catalog-loading-image{width:48px;border-radius:8px;flex:none}
+.product-grid[data-view=list] .catalog-loading-details{width:min(100%,330px);padding:0}
+@keyframes catalog-loading{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.catalog-loading-image,.catalog-loading-line{animation:none}}
+.catalog-load-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1239,8 +1252,44 @@ get('auth').addEventListener('submit', async event => {
   }
 });
 
+
+const catalogRequests = new Map();
+
+function catalogSnapshot(route, companyId) {
+  const key = companyId + ':' + route;
+  const cached = catalogRequests.get(key);
+  if (cached && cached.expires > Date.now()) return cached.promise;
+  const entry = { expires: Infinity };
+  entry.promise = api(route).then(data => {
+    if (data.companyId !== companyId && catalogRequests.get(key) === entry) catalogRequests.delete(key);
+    entry.expires = Date.now() + 10000;
+    return data;
+  }).catch(error => {
+    if (catalogRequests.get(key) === entry) catalogRequests.delete(key);
+    throw error;
+  });
+  catalogRequests.set(key, entry);
+  return entry.promise;
+}
+
+function setCatalogLoading(grid, status, loading) {
+  grid.toggleAttribute('aria-busy', loading);
+  status.classList.toggle('catalog-load-announcement', loading);
+  status.textContent = loading ? 'Carregando…' : '';
+  if (!loading) return;
+  grid.replaceChildren(...Array.from({ length: 3 }, () => {
+    const card = document.createElement('div');
+    card.className = 'catalog-loading-card';
+    card.setAttribute('aria-hidden', 'true');
+    card.innerHTML = '<div class="catalog-loading-image"></div><div class="catalog-loading-details"><div class="catalog-loading-line"></div><div class="catalog-loading-line"></div></div>';
+    return card;
+  }));
+}
+
 async function api(route, options = {}) {
+  if (options.method && options.method !== 'GET') catalogRequests.clear();
   const response = await fetch('/api/' + route, options);
+  if (options.method && options.method !== 'GET') catalogRequests.clear();
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Não foi possível concluir.');
   return result;
@@ -2310,23 +2359,36 @@ async function showPricing() {
   get('pricing-heading').hidden = false;
   get('pricing-editor-heading').hidden = true;
   pricingListing.show(true);
-  pricingListing.grid.replaceChildren();
   get('pricing-title').focus();
   get('pricing-workspace').hidden = true;
   const status = get('pricing-status');
-  if (!await readRecipeWorkspace(pricingPanel, status)) return;
-  if (!recipeData.recipes.length) {
-    status.textContent = 'Crie um produto com receita pra calcular o preço de venda.';
-    return;
-  }
-  const generation = recipeLoad;
-  const companyId = recipeCompanyId;
+  const grid = pricingListing.grid;
+  const generation = ++recipeLoad;
+  const companyId = activeCompany?.id;
+  const isCurrent = () => !pricingPanel.hidden && generation === recipeLoad && activeCompany?.id === companyId;
+  setCatalogLoading(grid, status, true);
   try {
-    const catalog = await api('sales-catalog');
-    if (pricingPanel.hidden || generation !== recipeLoad || catalog.companyId !== companyId || activeCompany?.id !== companyId) return;
+    const [recipes, catalog] = await Promise.all([catalogSnapshot('recipes', companyId), catalogSnapshot('sales-catalog', companyId)]);
+    if (!isCurrent()) return;
+    setCatalogLoading(grid, status, false);
+    grid.replaceChildren();
+    if (recipes.companyId !== companyId || catalog.companyId !== companyId) {
+      status.textContent = 'A empresa ativa mudou. Abra a Precificação novamente.';
+      return;
+    }
+    recipeData = recipes;
+    recipeCompanyId = companyId;
     savedRecipePrices = new Map(catalog.recipes.filter(item => item.prices).map(item => [item.id, item.prices]));
+    if (!recipes.recipes.length) {
+      status.textContent = 'Crie um produto com receita pra calcular o preço de venda.';
+      return;
+    }
   } catch (error) {
-    if (!pricingPanel.hidden && generation === recipeLoad) status.textContent = error.message;
+    if (isCurrent()) {
+      setCatalogLoading(grid, status, false);
+      grid.replaceChildren();
+      status.textContent = error.message;
+    }
     return;
   }
   pricingPicker.replaceChildren(...recipeData.recipes.map(recipe => new Option(recipe.name, recipe.id)));
@@ -2529,23 +2591,32 @@ async function showCombos() {
   comboForm.hidden = true;
   get('combos-heading').hidden = false;
   comboListing.show(true);
-  comboGrid.replaceChildren(newCombo);
   get('combos-title').focus();
   newCombo.disabled = true;
   const status = get('combos-status');
   const run = ++comboGeneration;
   const companyId = activeCompany?.id;
-  status.textContent = 'Carregando…';
+  const isCurrent = () => !comboPanel.hidden && run === comboGeneration && companyId === activeCompany?.id;
+  setCatalogLoading(comboGrid, status, true);
   try {
-    const [catalog, recipes] = await Promise.all([api('sales-catalog'), api('recipes')]);
-    if (comboPanel.hidden || run !== comboGeneration || companyId !== activeCompany?.id ||
-        catalog.companyId !== companyId || recipes.companyId !== companyId) return;
+    const [catalog, recipes] = await Promise.all([catalogSnapshot('sales-catalog', companyId), catalogSnapshot('recipes', companyId)]);
+    if (!isCurrent()) return;
+    setCatalogLoading(comboGrid, status, false);
+    comboGrid.replaceChildren();
+    if (catalog.companyId !== companyId || recipes.companyId !== companyId) {
+      status.textContent = 'A empresa ativa mudou. Abra Combos novamente.';
+      return;
+    }
     comboCatalog = catalog;
     comboRecipeData = recipes;
     showSavedCombos();
     newCombo.disabled = false;
   } catch (error) {
-    if (!comboPanel.hidden && run === comboGeneration) status.textContent = error.message;
+    if (isCurrent()) {
+      setCatalogLoading(comboGrid, status, false);
+      comboGrid.replaceChildren();
+      status.textContent = error.message;
+    }
   }
 }
 newCombo.addEventListener('click', () => {
@@ -3294,7 +3365,7 @@ function renderRecipeListing() {
   get('recipes-status').textContent = filter && !rows.length ? 'Nenhum produto neste filtro.' : '';
 }
 function renderComboListing() {
-  if (!comboCatalog) return;
+  if (comboGrid.hasAttribute('aria-busy') || !comboCatalog || comboCatalog.companyId !== activeCompany?.id) return;
   const filter = comboListing.filter.value;
   const rows = sortCatalog(comboCatalog.combos.filter(combo => !filter || combo.items.some(item => item.recipeId === filter))
     .map(combo => ({ ...combo, amount: [BigInt(combo.prices.store), 1n] })), comboListing.sort.value);
@@ -3305,7 +3376,7 @@ function renderComboListing() {
   get('combos-status').textContent = filter && !rows.length ? 'Nenhum combo com esse produto.' : '';
 }
 function renderPricingListing() {
-  if (!recipeData) return;
+  if (pricingListing.grid.hasAttribute('aria-busy') || !recipeData || recipeCompanyId !== activeCompany?.id) return;
   const filter = pricingListing.filter.value;
   const rows = sortCatalog(recipeData.recipes.map(recipe => {
     const saved = savedRecipePrices.get(recipe.id);
