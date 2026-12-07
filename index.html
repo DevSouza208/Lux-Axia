@@ -2201,9 +2201,8 @@ const catalogViewButtons = [
   ['list', 'Lista', 'M8 5h12M8 12h12M8 19h12M4 5h.1M4 12h.1M4 19h.1']
 ];
 
-function buildCatalog(section, filterLabel, sortOptions, render) {
+function buildCatalog(section, grid, filterLabel, sortOptions, render) {
   const toolbar = get(section + '-toolbar');
-  const grid = get(section + '-grid');
   const buildSelect = (label, items) => {
     const caption = document.createElement('label');
     caption.textContent = label;
@@ -2327,9 +2326,9 @@ function catalogCard(name, { photo, combo = false, secondary, amount, tags, open
   card.addEventListener('click', open);
   return card;
 }
-const recipeListing = buildCatalog('recipes', 'Custo', [['low','Menor custo'],['high','Maior custo']], renderRecipeListing);
-const comboListing = buildCatalog('combos', 'Produto no combo', [['low','Menor preço de loja'],['high','Maior preço de loja']], renderComboListing);
-const pricingListing = buildCatalog('pricing', 'Preços de venda', [['low','Menor preço de loja'],['high','Maior preço de loja']], renderPricingListing);
+const recipeListing = buildCatalog('recipes', recipeGrid, 'Custo', [['low','Menor custo'],['high','Maior custo']], renderRecipeListing);
+const comboListing = buildCatalog('combos', comboGrid, 'Produto no combo', [['low','Menor preço de loja'],['high','Maior preço de loja']], renderComboListing);
+const pricingListing = buildCatalog('pricing', get('pricing-grid'), 'Preços de venda', [['low','Menor preço de loja'],['high','Maior preço de loja']], renderPricingListing);
 function renderRecipeListing() {
   if (!recipeData) return;
   const all = recipeData.recipes.map(recipe => ({ ...recipe, amount: recipeCost(recipe, recipeData.catalog)?.unit ?? null }));
