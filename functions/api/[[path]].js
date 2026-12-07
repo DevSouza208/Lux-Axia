@@ -237,8 +237,14 @@ async function handleProducts({ request, env }, route, company) {
 
   const match = route.match(/^products\/([0-9a-f-]{36})\/photo$/);
   if (!match) return problem('Página não encontrada.', 404);
-  const id = match[1];
-  const product = await db.prepare('SELECT * FROM products WHERE id = ? AND company_id = ?').bind(id, company.id).first();
+  return handleCatalogPhoto(request, env, company, 'products', match[1]);
+}
+
+async function handleCatalogPhoto(request, env, company, kind, id) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const db = env.DB;
+  const method = request.method;
+  const product = await db.prepare('SELECT * FROM ' + kind + ' WHERE id = ? AND company_id = ?').bind(id, company.id).first();
   if (!product) return problem('Produto não encontrado.', 404);
   if (method === 'GET') {
     const object = product.photo_key && await env.COMPANY_ASSETS.get(product.photo_key);
@@ -250,11 +256,11 @@ async function handleProducts({ request, env }, route, company) {
   if (request.headers.get('X-Axia-Company') !== company.id) return problem('A empresa ativa mudou. Abra Produtos de novo.', 409);
   const photo = await readProductPhoto(request);
   if (!photo) return problem('Use uma imagem JPG, PNG ou WebP de até 3 MB.');
-  const key = 'products/' + company.id + '/' + id + '/' + crypto.randomUUID();
+  const key = kind + '/' + company.id + '/' + id + '/' + crypto.randomUUID();
   await env.COMPANY_ASSETS.put(key, photo.file, { httpMetadata: { contentType: photo.type } });
   let updated;
   try {
-    updated = await db.prepare('UPDATE products SET photo_key = ? WHERE id = ? AND company_id = ? AND photo_key IS ? RETURNING *')
+    updated = await db.prepare('UPDATE ' + kind + ' SET photo_key = ? WHERE id = ? AND company_id = ? AND photo_key IS ? RETURNING *')
       .bind(key, id, company.id, product.photo_key).first();
   } catch (error) {
     await env.COMPANY_ASSETS.delete(key).catch(() => {});
@@ -265,7 +271,7 @@ async function handleProducts({ request, env }, route, company) {
     return problem('A foto mudou durante o envio. Tente novamente.', 409);
   }
   if (product.photo_key) await env.COMPANY_ASSETS.delete(product.photo_key).catch(() => {});
-  return json({ product: productView(updated) });
+  return json(kind === 'products' ? { product: productView(updated) } : { ok: true });
 }
 
 const recipeUnitTypes = {
@@ -275,7 +281,7 @@ const recipeUnitTypes = {
 const defaultPlatformRates = { store: 0, ifood: 3400, '99food': 4400, keeta: 4400 };
 
 function recipeView(row, ingredients = []) {
-  return { id: row.id, name: row.name, yieldUnits: row.yield_units, laborCents: row.labor_cents, ingredients };
+  return { id: row.id, name: row.name, yieldUnits: row.yield_units, laborCents: row.labor_cents, ingredients, photo: Boolean(row.photo_key) };
 }
 
 async function handleRecipes(request, db, route, company) {
@@ -454,6 +460,8 @@ async function handle({ request, env, params }) {
     LIMIT 1
   `).bind(id).first();
   if (route === 'sales-catalog' || route === 'recipe-sale-prices' || route === 'combos') return handleSales(request, db, route, company);
+  const recipePhoto = route.match(/^recipes\/([0-9a-f-]{36})\/photo$/);
+  if (recipePhoto) return handleCatalogPhoto(request, env, company, 'recipes', recipePhoto[1]);
   if (route === 'recipes' || route === 'platform-rates') return handleRecipes(request, db, route, company);
   if (route === 'products' || route.startsWith('products/')) return handleProducts({ request, env }, route, company);
   if (method === 'GET' && route === 'companies') {

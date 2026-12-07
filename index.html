@@ -409,6 +409,18 @@ html[data-theme] body{background:var(--workspace-bg)}
 .cash-total{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .cash-total output{font-weight:750;font-size:clamp(1rem,3vw,1.42rem)}
 @media(max-width:720px){.recipe-line.combo-line{grid-template-columns:minmax(0,1fr) minmax(68px,.35fr) auto}.recipe-line.combo-line .field:first-child{grid-column:auto}}
+.recipe-identity{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:end;gap:12px;margin-bottom:19px}
+.recipe-identity .field{margin-bottom:0}
+.recipe-photo-picker{position:relative;display:grid;place-items:center;overflow:hidden;width:66px;height:66px;border:1px dashed var(--line);border-radius:11px;background:var(--field);color:var(--workspace-logo);cursor:pointer}
+.recipe-photo-picker:hover,.recipe-photo-picker:focus-within{border-color:var(--accent)}
+.recipe-photo-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.recipe-photo-picker input{position:absolute;inset:0;z-index:2;width:100%;height:100%;opacity:0;cursor:pointer}
+.recipe-photo-picker img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.recipe-photo-picker span{display:grid;place-items:center}
+.recipe-photo-picker svg{width:23px;height:23px}
+.recipe-photo-picker:has(img:not([hidden])) span{display:none}
+.recipe-card-identity{display:flex;align-items:center;gap:9px}
+.recipe-card-identity img{width:36px;height:36px;flex:none;object-fit:cover;border-radius:7px}
 </style>
 </head>
 <body>
@@ -572,7 +584,14 @@ html[data-theme] body{background:var(--workspace-bg)}
         </div>
         <div class="recipe-layout">
           <div class="recipe-fields">
-            <div class="field"><label for="recipe-name">Nome do produto</label><input id="recipe-name" maxlength="100" required placeholder="Ex. Geladinho de manga"></div>
+            <div class="recipe-identity">
+              <label class="recipe-photo-picker" for="recipe-photo" title="Adicionar ou trocar foto">
+                <input id="recipe-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto do produto (opcional)">
+                <img id="recipe-photo-preview" alt="" hidden>
+                <span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg></span>
+              </label>
+              <div class="field"><label for="recipe-name">Nome do produto</label><input id="recipe-name" maxlength="100" required placeholder="Ex. Geladinho de manga"></div>
+            </div>
             <div class="company-fields">
               <div class="field"><label for="recipe-yield">Rendimento da receita (un.)</label><input id="recipe-yield" inputmode="numeric" maxlength="7" placeholder="15" required></div>
               <div class="field"><label for="recipe-labor">Mão de obra da receita (R$)</label><input id="recipe-labor" inputmode="decimal" maxlength="12" placeholder="0,00"></div>
@@ -1396,6 +1415,32 @@ productForm.addEventListener('submit', async event => {
 const recipePanel = get('recipes-panel');
 const recipeForm = get('recipe-form');
 const recipeGrid = get('recipe-grid');
+const recipePhotoInput = get('recipe-photo');
+const recipePhotoPreview = get('recipe-photo-preview');
+let recipePhotoUrl;
+function recipePhotoPath(id) {
+  return '/api/recipes/' + encodeURIComponent(id) + '/photo';
+}
+function previewRecipePhoto(source = '', temporary = false) {
+  if (recipePhotoUrl) URL.revokeObjectURL(recipePhotoUrl);
+  recipePhotoUrl = temporary ? source : '';
+  if (source) recipePhotoPreview.src = source;
+  else recipePhotoPreview.removeAttribute('src');
+  recipePhotoPreview.hidden = !source;
+}
+recipePhotoPreview.addEventListener('error', () => previewRecipePhoto());
+recipePhotoInput.addEventListener('change', () => {
+  const file = recipePhotoInput.files[0];
+  if (!file) return;
+  if (file.size > 3 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    get('recipe-form-status').textContent = 'Use uma foto JPG, PNG ou WebP de até 3 MB.';
+    recipePhotoInput.value = '';
+    previewRecipePhoto(editedRecipe?.photo ? recipePhotoPath(editedRecipe.id) : '');
+    return;
+  }
+  get('recipe-form-status').textContent = '';
+  previewRecipePhoto(URL.createObjectURL(file), true);
+});
 const newRecipe = get('new-recipe');
 const pricingPanel = get('pricing-panel');
 const pricingPicker = get('pricing-recipe');
@@ -1545,6 +1590,7 @@ function paintRecipeCosts() {
 }
 function showRecipeCards() {
   recipeForm.hidden = true;
+  previewRecipePhoto();
   recipeGrid.hidden = false;
   const cards = recipeData.recipes.map(recipe => {
     const card = document.createElement('button');
@@ -1560,7 +1606,18 @@ function showRecipeCards() {
     const yieldLabel = document.createElement('span');
     yieldLabel.className = 'product-category-tag';
     yieldLabel.textContent = recipe.yieldUnits + ' un. por receita';
-    details.append(name, subtitle, yieldLabel);
+    const identity = document.createElement('span');
+    identity.className = 'recipe-card-identity';
+    if (recipe.photo) {
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      thumb.src = recipePhotoPath(recipe.id);
+      thumb.addEventListener('error', () => thumb.remove(), { once: true });
+      identity.append(thumb);
+    }
+    identity.append(name);
+    details.append(identity, subtitle, yieldLabel);
     card.append(details);
     card.addEventListener('click', () => openRecipe(recipe));
     return card;
@@ -1569,6 +1626,8 @@ function showRecipeCards() {
 }
 function openRecipe(recipe) {
   editedRecipe = recipe;
+  recipePhotoInput.value = '';
+  previewRecipePhoto(recipe?.photo ? recipePhotoPath(recipe.id) : '');
   get('recipe-name').value = recipe?.name || '';
   get('recipe-yield').value = recipe?.yieldUnits || '';
   get('recipe-labor').value = recipe ? moneyInput(recipe.laborCents) : '';
@@ -1648,11 +1707,18 @@ recipeForm.addEventListener('submit', async event => {
   button.disabled = true;
   status.textContent = 'Salvando…';
   const companyId = recipeCompanyId;
+  const image = recipePhotoInput.files[0];
+  let saved;
   try {
-    await send('recipes', { ...recipe, id: editedRecipe?.id, companyId });
+    const result = await send('recipes', { ...recipe, id: editedRecipe?.id, companyId });
+    saved = result.recipe;
+    if (!recipePanel.hidden && activeCompany?.id === companyId) editedRecipe = { ...saved, photo: editedRecipe?.photo };
+    if (image) await api('recipes/' + encodeURIComponent(saved.id) + '/photo', {
+      method: 'POST', headers: { 'X-Axia-Company': companyId }, body: image
+    });
     if (!recipePanel.hidden && activeCompany?.id === companyId) await showRecipes();
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = saved ? 'Produto salvo. A foto não foi enviada. ' + error.message : error.message;
   } finally {
     button.disabled = false;
   }
