@@ -448,17 +448,40 @@ async function handleCashFlow(request, db, route, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const companyId = company.id;
   if (request.method === 'GET' && route === 'cash-flow') {
-    const [totals, history] = await db.batch([
+    const params = new URL(request.url).searchParams;
+    const year = params.get('year') || '';
+    const month = params.get('month') || '';
+    const sort = params.get('sort') || 'recent';
+    const page = Number(params.get('page') || '1');
+    const date = 'COALESCE(paid_at, created_at)';
+    const orders = {
+      recent: date + ' DESC, id DESC',
+      oldest: date + ' ASC, id ASC',
+      highest: 'amount_cents DESC, ' + date + ' DESC, id DESC',
+      lowest: 'amount_cents ASC, ' + date + ' DESC, id DESC'
+    };
+    if ((year && !/^20[0-9]{2}$/.test(year)) || (month && (!year || !/^(0[1-9]|1[0-2])$/.test(month))) ||
+        !Object.hasOwn(orders, sort) || !Number.isSafeInteger(page) || page < 1 || page > 1000000) {
+      return problem('Confira os filtros do fluxo de caixa.');
+    }
+    const period = year ? ' AND ' + date + " >= datetime(?, '+3 hours') AND " + date + " < datetime(?, ?, '+3 hours')" : '';
+    const firstDay = year + '-' + (month || '01') + '-01';
+    const scope = year ? [companyId, firstDay, firstDay, month ? '+1 month' : '+1 year'] : [companyId];
+    const pageSize = 50;
+    const [totals, history, years] = await db.batch([
       db.prepare(`SELECT
         CAST(COALESCE(SUM(CASE WHEN kind <> 'exit' AND paid_at IS NOT NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS entries,
         CAST(COALESCE(SUM(CASE WHEN kind = 'exit' THEN amount_cents ELSE 0 END), 0) AS TEXT) AS exits,
         CAST(COALESCE(SUM(CASE WHEN paid_at IS NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS pending
-        FROM cash_movements WHERE company_id = ?`).bind(companyId),
+        FROM cash_movements WHERE company_id = ?${period}`).bind(...scope),
       db.prepare(`SELECT id, kind, amount_cents, description, payment_method, platform, created_at, paid_at
-        FROM cash_movements WHERE company_id = ?
-        ORDER BY paid_at IS NULL DESC, COALESCE(paid_at, created_at) DESC, id DESC LIMIT 100`).bind(companyId)
+        FROM cash_movements WHERE company_id = ?${period}
+        ORDER BY ${orders[sort]} LIMIT ? OFFSET ?`).bind(...scope, pageSize + 1, (page - 1) * pageSize),
+      db.prepare(`SELECT DISTINCT strftime('%Y', ${date}, '-3 hours') AS year
+        FROM cash_movements WHERE company_id = ? ORDER BY year DESC`).bind(companyId)
     ]);
-    return json({ companyId, totals: totals.results[0], movements: history.results });
+    return json({ companyId, totals: totals.results[0], movements: history.results.slice(0, pageSize),
+      hasMore: history.results.length > pageSize, years: years.results.map(row => row.year) });
   }
   if (request.method !== 'POST') return problem('Método inválido.', 405);
   const data = await bodyOf(request);
