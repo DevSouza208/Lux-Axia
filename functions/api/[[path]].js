@@ -701,7 +701,10 @@ async function handle({ request, env, params }) {
   }
   if (route === 'logo' || route === 'banner') {
     if (method === 'POST') return uploadImage(request, env, id, route, company);
-    const artwork = company || await db.prepare('SELECT logo_key, banner_key FROM company_drafts WHERE user_id = ?').bind(id).first();
+    const requestedCompany = new URL(request.url).searchParams.get('companyId');
+    const artwork = requestedCompany
+      ? await db.prepare('SELECT logo_key, banner_key FROM companies WHERE id = ? AND owner_id = ?').bind(requestedCompany, id).first()
+      : company || await db.prepare('SELECT logo_key, banner_key FROM company_drafts WHERE user_id = ?').bind(id).first();
     const key = route === 'logo' ? artwork?.logo_key : artwork?.banner_key;
     const object = key && await env.COMPANY_ASSETS.get(key);
     if (!object) return problem('Imagem não encontrada.', 404);
