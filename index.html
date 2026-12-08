@@ -978,6 +978,12 @@ html[data-theme] body{background:var(--workspace-bg)}
   #company-home #home-movements>article.current-home-slide{display:grid}
   #home-next-receivable:not([hidden]),#home-next-movement:not([hidden]){display:inline-flex;align-items:center;min-height:28px;padding:0 2px;font-size:.75rem}
 }
+
+#home-receivables-total{display:none}
+@media(max-width:650px) and (orientation:portrait){
+  #home-receivables-total{display:inline;margin-left:auto;color:var(--ink);font-size:.76rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #company-home #home-movements,#company-home #home-receivables{overflow:hidden}
+}
 </style>
 </head>
 <body>
@@ -1105,7 +1111,7 @@ html[data-theme] body{background:var(--workspace-bg)}
             <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
           </section>
           <section class="recipe-summary" aria-labelledby="home-receivables-title">
-            <div class="home-receivables-heading"><h3 id="home-receivables-title">A receber</h3><button type="button" class="text-button" id="home-next-receivable" aria-controls="home-receivables" hidden>Próximo →</button></div>
+            <div class="home-receivables-heading"><h3 id="home-receivables-title">A receber</h3><strong id="home-receivables-total" aria-label="Total a receber">—</strong><button type="button" class="text-button" id="home-next-receivable" aria-controls="home-receivables" hidden>Próximo →</button></div>
             <div id="home-receivables"></div>
             <button class="text-button" type="button" data-home-section="customers">Ver clientes →</button>
           </section>
@@ -4277,11 +4283,17 @@ function createHomeCycle(listId, nextId, rowSelector) {
   let timer;
   let index = 0;
 
-  function select(position) {
+  function select(position, animate = false) {
     const items = rows();
     if (!items.length) return;
     index = (position + items.length) % items.length;
     items.forEach((row, i) => row.classList.toggle('current-home-slide', i === index));
+    if (animate && items.length > 1 && mobilePortrait.matches && !reduceHomeMotion.matches) {
+      items[index].animate([
+        { transform: 'translateX(22px)', opacity: .25 },
+        { transform: 'translateX(0)', opacity: 1 }
+      ], { duration: 220, easing: 'ease-out' });
+    }
   }
   function sync() {
     clearInterval(timer);
@@ -4292,10 +4304,10 @@ function createHomeCycle(listId, nextId, rowSelector) {
       if (homePanel.hidden) { clearInterval(timer); return; }
       if (!get('workspace').classList.contains('menu-open') &&
           !list.parentElement.contains(document.activeElement) &&
-          !document.querySelector('dialog[open]')) select(index + 1);
+          !document.querySelector('dialog[open]')) select(index + 1, true);
     }, 5000);
   }
-  next.addEventListener('click', () => select(index + 1));
+  next.addEventListener('click', () => select(index + 1, true));
   mobilePortrait.addEventListener('change', sync);
   reduceHomeMotion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
@@ -4324,6 +4336,7 @@ async function showHomeOverview() {
   const status = get('home-overview-status');
   const keys = ['sales', 'expenses', 'balance', 'pending'];
   for (const key of keys) get('home-' + key).textContent = '—';
+  get('home-receivables-total').textContent = '—';
   movements.replaceChildren();
   receivables.replaceChildren();
   resetReceivables();
@@ -4337,6 +4350,7 @@ async function showHomeOverview() {
     const data = await readWorkspaceData('overview', company.id);
     if (homePanel.hidden || run !== homeGeneration || company.id !== activeCompany?.id || company.id !== data.companyId) return;
     for (const key of keys) get('home-' + key).textContent = homeMoney(data.totals[key]);
+    get('home-receivables-total').textContent = homeMoney(data.totals.pending);
     const ranking = data.bestSellers || [];
     rankingEmpty.hidden = Boolean(ranking.length);
     bestSellers.replaceChildren(...ranking.map(item => {
