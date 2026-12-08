@@ -952,7 +952,21 @@ html[data-theme] body{background:var(--workspace-bg)}
 
 @media(max-width:650px) and (orientation:portrait){
   #workspace.company-empty #company-home:not([hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - var(--mobile-bar-height) - env(safe-area-inset-bottom))}
-  #workspace #company-home .home-content{width:100%;box-sizing:border-box;margin:auto auto 0;padding-bottom:10px}
+  #workspace #company-home #home-banner{flex:1 0 auto;min-height:clamp(112px,20dvh,162px);padding:12px 12px clamp(16px,3dvh,25px)}
+  #workspace #company-home .home-content{flex:none;width:100%;box-sizing:border-box;margin:0 auto;padding-bottom:8px}
+  #workspace #company-home .home-panels{gap:7px}
+  #workspace #company-home .home-panels .recipe-summary{padding:8px 10px}
+  #company-home #home-best-sellers li{padding-block:3px}
+}
+@media(max-width:650px) and (orientation:portrait) and (max-height:720px){
+  #workspace #company-home #home-banner{min-height:105px;padding-block:9px 13px}
+  #workspace #home-banner .company-avatar{width:44px;height:44px}
+  #company-home .home-heading{margin-bottom:6px}
+  #company-home .home-totals{margin-bottom:6px}
+  #company-home .home-totals > div{padding-block:5px}
+  #workspace #company-home .home-panels .recipe-summary{padding-block:7px}
+  #company-home #home-best-sellers .home-ranking-thumb{width:34px;height:34px}
+  #company-home .home-panels .recipe-summary>.text-button{padding-top:4px}
 }
 
 .home-receivables-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
