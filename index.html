@@ -620,6 +620,25 @@ html[data-theme] body{background:var(--workspace-bg)}
 @keyframes catalog-loading{from{opacity:.45}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.catalog-loading-image,.catalog-loading-line{animation:none}}
 .catalog-load-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.company-empty .company-main:has(#company-home:not([hidden])){display:block;padding:0}
+#company-home{width:100%;text-align:left;padding:0}
+#home-banner{min-height:clamp(195px,26vw,310px);margin:0;padding:24px max(24px,calc((100% - 1120px)/2)) clamp(42px,5vw,66px);border:0;border-radius:0;gap:16px;align-items:flex-end}
+#home-banner::before{background:linear-gradient(to top,var(--workspace-bg),transparent 48%),linear-gradient(90deg,#000d,transparent 72%)}
+#home-banner .company-avatar{width:clamp(52px,7vw,84px);height:clamp(52px,7vw,84px);flex:none;border-radius:14px;font-size:1.3rem}
+#home-banner #home-title{color:#fff;font-size:clamp(1.35rem,3.15vw,2.45rem);text-align:left;line-height:1.1;overflow-wrap:anywhere}
+#home-banner p{font-size:clamp(.82rem,1.5vw,1rem);margin-top:5px}
+.home-content{max-width:1168px;margin:auto;padding:0 24px 24px}
+.home-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.home-heading h3{font-size:clamp(1.2rem,2.4vw,1.65rem);margin:0}
+.home-heading .submit{width:auto;min-height:38px;padding:0 14px;margin:0;border-radius:9px;background:var(--company-button,#087f5b);color:var(--company-on-button,#fff);box-shadow:none}
+.home-panels{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px}
+.home-panels .recipe-summary{padding:14px}
+.home-panels .text-button{margin-top:8px}
+#home-receivables button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#home-receivables button:hover{color:var(--workspace-logo)}
+#home-overview-status:empty{display:none}
+@media(max-width:720px){#home-banner{padding-top:68px}.home-panels{grid-template-columns:1fr}.home-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -714,9 +733,33 @@ html[data-theme] body{background:var(--workspace-bg)}
         <button class="submit" type="submit">Criar empresa</button>
       </form>
     </section>
-    <section id="company-home" aria-labelledby="home-title" hidden>
-      <h2 id="home-title">Em construção</h2>
-      <p id="home-status" class="intro" hidden>Em construção</p>
+    <section id="company-home" hidden aria-label="Início">
+      <div id="home-banner" class="company-preview"></div>
+      <div class="home-content">
+        <div class="home-heading">
+          <h3>Hoje na loja</h3>
+          <button class="submit" type="button" data-home-section="cash">Abrir caixa</button>
+        </div>
+        <div class="flow-totals home-totals">
+          <div>Vendas de hoje<strong id="home-sales">—</strong></div>
+          <div>Despesas de hoje<strong id="home-expenses">—</strong></div>
+          <div>Saldo do caixa<strong id="home-balance">—</strong></div>
+          <div>A receber<strong id="home-pending">—</strong></div>
+        </div>
+        <p class="notice" id="home-overview-status" role="status"></p>
+        <div class="home-panels">
+          <section class="recipe-summary" aria-labelledby="home-movements-title">
+            <h3 id="home-movements-title">Movimentações recentes</h3>
+            <div id="home-movements"></div>
+            <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
+          </section>
+          <section class="recipe-summary" aria-labelledby="home-receivables-title">
+            <h3 id="home-receivables-title">A receber</h3>
+            <div id="home-receivables"></div>
+            <button class="text-button" type="button" data-home-section="customers">Ver clientes →</button>
+          </section>
+        </div>
+      </div>
     </section>
     <section id="company-list-panel" class="company-tool" aria-labelledby="company-list-title" hidden>
       <h2 id="company-list-title" tabindex="-1">Minhas empresas</h2>
@@ -1330,10 +1373,10 @@ function invalidateWorkspaceData(route) {
     'platform-rates': ['recipes'],
     'recipe-sale-prices': ['sales-catalog'],
     combos: ['sales-catalog'],
-    'cash-flow': ['cash-flow'],
-    'cash-checkout': ['cash-flow', 'customers'],
-    'cash-payment': ['cash-flow', 'customers'],
-    customers: ['customers'],
+    'cash-flow': ['cash-flow', 'overview'],
+    'cash-checkout': ['cash-flow', 'customers', 'overview'],
+    'cash-payment': ['cash-flow', 'customers', 'overview'],
+    customers: ['customers', 'overview'],
     logout: null,
     'active-company': null,
     login: null,
@@ -1484,7 +1527,7 @@ function applyCompanyPalette(palette) {
 function companyDraft() {
   return { name: companyName.value.trim(), industry: industry.value, palette: readPalette('draft') };
 }
-function paintCompany(container, details) {
+function paintCompany(container, details, welcome = false) {
   container.dataset.industry = details.industry;
   const name = details.name || 'Sua empresa';
   const image = (kind, className) => {
@@ -1502,12 +1545,16 @@ function paintCompany(container, details) {
     logo.addEventListener('load', () => avatar.replaceChildren(logo), { once: true });
   }
   const caption = document.createElement('div');
-  const title = document.createElement('h3');
+  const title = document.createElement(welcome ? 'h2' : 'h3');
   title.textContent = name;
+  if (welcome) {
+    title.id = 'home-title';
+    title.tabIndex = -1;
+  }
   caption.append(title);
-  if (details.industry) {
+  if (welcome || details.industry) {
     const label = document.createElement('p');
-    label.textContent = Array.from(industry.options).find(option => option.value === details.industry)?.textContent || '';
+    label.textContent = welcome ? 'Bom te ver por aqui!' : Array.from(industry.options).find(option => option.value === details.industry)?.textContent || '';
     caption.append(label);
   }
   container.replaceChildren(avatar, caption);
@@ -1530,7 +1577,6 @@ function showWorkspace(state) {
   setCompanyMenu(false);
   workspaceStatus.textContent = '';
   if (company) {
-    get('home-title').tabIndex = -1;
     showCompanySection(get('company-navigation').firstElementChild);
     return;
   }
@@ -1677,11 +1723,8 @@ function showCompanySection(button) {
     showCustomers();
     return;
   }
-  const initial = button.dataset.section === '0';
-  get('home-title').textContent = initial ? 'Em construção' : button.textContent.trim();
-  get('home-status').hidden = initial;
   setCompanyMenu(false);
-  get('home-title').focus();
+  showHomeOverview();
 }
 function closeCompanyMenu() {
   setCompanyMenu(false);
@@ -3150,7 +3193,7 @@ async function refreshCustomers(id) {
   }
 }
 
-function showCustomers() {
+function showCustomers(customerId = null) {
   showCompanyPane('customers-panel');
   customerDirectory = null;
   ++customerViewGeneration;
@@ -3163,7 +3206,7 @@ function showCustomers() {
   get('customer-name').textContent = 'Selecione um cliente';
   customersSearch.value = '';
   get('customers-title').focus();
-  refreshCustomers(null);
+  refreshCustomers(customerId);
 }
 customersSearch.addEventListener('input', renderCustomers);
 customerSort.addEventListener('change', renderCustomers);
@@ -3525,6 +3568,76 @@ get('back-pricing').addEventListener('click', () => {
   renderPricingListing();
   get('pricing-title').focus();
 });
+
+
+const homePanel = get('company-home');
+let homeCompany;
+let homeGeneration = 0;
+
+homePanel.addEventListener('click', event => {
+  const shortcut = event.target.closest('[data-home-section]');
+  if (shortcut) companyNavigation.querySelector('[data-section="' + shortcut.dataset.homeSection + '"]')?.click();
+});
+
+function homeMoney(amount) {
+  const cents = BigInt(amount);
+  return (cents < 0n ? '− ' : '') + formatSaleCents(cents < 0n ? -cents : cents);
+}
+
+async function showHomeOverview() {
+  const company = activeCompany;
+  if (!company) return;
+  const run = ++homeGeneration;
+  if (homeCompany !== company) {
+    paintCompany(get('home-banner'), company, true);
+    homeCompany = company;
+  }
+  get('home-title').focus({ preventScroll: true });
+  const movements = get('home-movements');
+  const receivables = get('home-receivables');
+  const status = get('home-overview-status');
+  const keys = ['sales', 'expenses', 'balance', 'pending'];
+  for (const key of keys) get('home-' + key).textContent = '—';
+  movements.replaceChildren();
+  receivables.replaceChildren();
+  status.textContent = 'Carregando resumo…';
+  try {
+    const data = await readWorkspaceData('overview', company.id);
+    if (homePanel.hidden || run !== homeGeneration || company.id !== activeCompany?.id || company.id !== data.companyId) return;
+    for (const key of keys) get('home-' + key).textContent = homeMoney(data.totals[key]);
+    movements.replaceChildren(...(data.recent.length ? data.recent.map(item => {
+      const row = document.createElement('article');
+      row.className = 'flow-movement';
+      row.dataset.kind = item.kind;
+      const name = document.createElement('strong');
+      name.textContent = item.description;
+      const amount = document.createElement('strong');
+      amount.textContent = homeMoney(item.kind === 'exit' ? -BigInt(item.amount_cents) : item.amount_cents);
+      const date = document.createElement('small');
+      date.textContent = movementDate.format(new Date(item.paid_at.replace(' ', 'T') + 'Z'));
+      row.append(name, amount, date);
+      return row;
+    }) : [emptyCashMessage('Nenhuma movimentação registrada.')]));
+    receivables.replaceChildren(...(data.receivables.length ? data.receivables.map(item => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const name = document.createElement('span');
+      name.textContent = item.id ? customerName(item) : 'Vendas sem cliente';
+      const amount = document.createElement('strong');
+      amount.textContent = homeMoney(item.pending);
+      button.append(name, amount);
+      button.addEventListener('click', () => {
+        for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
+        companyNavigation.querySelector('[data-section="customers"]').setAttribute('aria-current', 'page');
+        showCustomers(item.id || 'legacy');
+      });
+      return button;
+    }) : [emptyCashMessage('Nenhum pagamento pendente.')]));
+    status.textContent = '';
+  } catch (error) {
+    if (!homePanel.hidden && run === homeGeneration) status.textContent = error.message;
+  }
+}
 
 api('session').then(state => {
   if (state.signedIn) showWorkspace(state);
