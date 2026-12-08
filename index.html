@@ -1035,10 +1035,19 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace #pricing-grid[data-view=grid] .catalog-price-tags>[data-platform]>strong{white-space:nowrap}
 }
 
+#cash-cart-toggle{display:none}
 @media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty #cash-panel:has(#cash-workspace:not([hidden])){padding-bottom:calc(max(138px,var(--cash-dock-height,138px)) + 10px)}
   #workspace.company-empty #cash-cart{position:fixed;z-index:2;inset:auto 8px calc(var(--mobile-bar-height) + env(safe-area-inset-bottom) + 5px);width:auto;max-width:none;padding:9px 11px;box-shadow:0 -5px 18px #0005}
-  #workspace.company-empty #cash-lines{max-height:clamp(45px,24dvh,200px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #workspace.company-empty #cash-lines{max-height:min(calc(3 * var(--cash-row-height)),40dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #workspace.company-empty #cash-cart{--cash-row-height:56px}
+  #workspace.company-empty #cash-cart[data-expanded=true] #cash-lines{max-height:min(62dvh,calc(100dvh - var(--mobile-bar-height) - env(safe-area-inset-bottom) - 155px))}
+  #workspace.company-empty #cash-lines .cash-line{box-sizing:border-box;height:var(--cash-row-height);min-width:0;gap:6px;padding-block:5px}
+  #cash-lines .cash-line>div:first-child{min-width:0}
+  #cash-lines .cash-line>div:first-child>strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #workspace #cash-cart-toggle{display:grid;place-items:center;width:100%;height:28px;padding:0;border:0;background:transparent;color:var(--muted);touch-action:none;cursor:grab}
+  #cash-cart-toggle::before{content:"";width:34px;height:4px;border-radius:4px;background:currentColor}
+  #cash-cart-toggle:active{cursor:grabbing}
   #workspace.company-empty #cash-cart .cash-cart-heading{gap:5px}
   #workspace.company-empty #cash-cart .cash-total{padding-top:6px;margin-top:6px}
   #workspace.company-empty #cash-cart #cash-checkout{margin-top:6px}
@@ -1501,6 +1510,7 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
           <p id="cash-no-results" class="cash-empty" role="status" hidden>Nenhum produto ou combo encontrado.</p>
         </div>
         <aside id="cash-cart" class="recipe-summary cash-cart" aria-labelledby="cash-cart-title">
+          <button id="cash-cart-toggle" type="button" aria-controls="cash-lines" aria-expanded="false" aria-label="Expandir carrinho" hidden></button>
           <div class="cash-cart-heading"><h3 id="cash-cart-title">Carrinho</h3><button type="button" id="cash-clear" class="text-button" disabled>Limpar</button></div>
           <div id="cash-lines"></div>
           <div class="cash-total"><strong>Total a cobrar</strong><output id="cash-total" aria-live="polite">R$ 0,00</output></div>
@@ -3810,6 +3820,35 @@ const cashPanel = get('cash-panel');
 const cashPlatform = get('cash-platform');
 const cashLines = get('cash-lines');
 const cashCart = get('cash-cart');
+const cashCartToggle = get('cash-cart-toggle');
+function setCashCartExpanded(expanded) {
+  cashCart.dataset.expanded = String(expanded);
+  cashCartToggle.setAttribute('aria-expanded', String(expanded));
+  cashCartToggle.setAttribute('aria-label', expanded ? 'Recolher carrinho' : 'Expandir carrinho');
+}
+let cashDragStart;
+let cashDragged = false;
+cashCartToggle.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  cashDragged = false;
+  cashDragStart = event.clientY;
+  cashCartToggle.setPointerCapture(event.pointerId);
+});
+cashCartToggle.addEventListener('pointerup', event => {
+  if (cashDragStart === undefined) return;
+  const offset = event.clientY - cashDragStart;
+  cashDragStart = undefined;
+  cashDragged = Math.abs(offset) >= 24;
+  if (cashDragged) setCashCartExpanded(offset < 0);
+});
+cashCartToggle.addEventListener('pointercancel', () => { cashDragStart = undefined; });
+cashCartToggle.addEventListener('click', event => {
+  if (event.detail && cashDragged) {
+    cashDragged = false;
+    return;
+  }
+  setCashCartExpanded(cashCart.dataset.expanded !== 'true');
+});
 if ('ResizeObserver' in window) {
   const cartSizeObserver = new ResizeObserver(() => {
     cashPanel.style.setProperty('--cash-dock-height', cashCart.offsetHeight + 'px');
@@ -3887,6 +3926,7 @@ function paintCashCart() {
     const detail = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = item.name;
+    title.title = item.name;
     const subtotal = document.createElement('small');
     const amount = BigInt(item.prices[platform]);
     subtotal.textContent = units + ' × ' + formatSaleCents(amount) + ' = ' + formatSaleCents(amount * BigInt(units)) + (item.needsReview ? ' · Revisar preço' : '');
@@ -3911,6 +3951,8 @@ function paintCashCart() {
     row.append(detail, controls);
     return row;
   });
+  cashCartToggle.hidden = rows.length <= 3;
+  if (cashCartToggle.hidden) setCashCartExpanded(false);
   cashLines.replaceChildren(...(rows.length ? rows : [emptyCashMessage('Adicione um produto ou combo.')]));
   get('cash-total').textContent = formatSaleCents(cashTotal(entries, platform));
   get('cash-clear').disabled = !entries.length;
