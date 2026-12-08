@@ -508,7 +508,8 @@ async function workspaceOverview(db, company) {
       FROM cash_movements m LEFT JOIN customers c ON c.company_id = m.company_id AND c.id = m.customer_id
       WHERE m.company_id = ? AND m.kind = 'sale' AND m.paid_at IS NULL
       GROUP BY c.id, c.first_name, c.last_name ORDER BY SUM(m.amount_cents) DESC, c.id LIMIT 4`).bind(companyId),
-    db.prepare(`SELECT COALESCE(r.name, MAX(json_extract(line.value, '$.name'))) AS name,
+    db.prepare(`SELECT r.id, r.photo_key IS NOT NULL AS photo,
+        COALESCE(r.name, MAX(json_extract(line.value, '$.name'))) AS name,
         SUM(json_extract(line.value, '$.units')) AS units
       FROM cash_movements m JOIN json_each(m.items) AS line
       LEFT JOIN recipes r ON r.company_id = m.company_id
@@ -516,7 +517,7 @@ async function workspaceOverview(db, company) {
       WHERE m.company_id = ? AND m.kind = 'sale'
         AND m.paid_at >= datetime(date('now', '-3 hours', '-29 days'), '+3 hours')
         AND json_extract(line.value, '$.key') LIKE 'recipe:%'
-      GROUP BY json_extract(line.value, '$.key'), r.name
+      GROUP BY json_extract(line.value, '$.key'), r.id, r.photo_key, r.name
       ORDER BY units DESC, name COLLATE NOCASE, json_extract(line.value, '$.key') LIMIT 3`).bind(companyId)
   ]);
   return json({ companyId, totals: totals.results[0], recent: recent.results, receivables: receivables.results, bestSellers: bestSellers.results });
