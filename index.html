@@ -970,13 +970,12 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 
 .home-receivables-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#home-next-receivable,#home-next-movement{display:none}
 @media(max-width:650px) and (orientation:portrait){
   #company-home #home-receivables>button:not(.current-home-slide),
   #company-home #home-movements>article:not(.current-home-slide){display:none}
   #company-home #home-receivables>button.current-home-slide{display:flex}
   #company-home #home-movements>article.current-home-slide{display:grid}
-  #home-next-receivable:not([hidden]),#home-next-movement:not([hidden]){display:inline-flex;align-items:center;min-height:28px;padding:0 2px;font-size:.75rem}
+
 }
 
 #home-receivables-total{display:none}
@@ -1111,12 +1110,12 @@ html[data-theme] body{background:var(--workspace-bg)}
         <p class="notice" id="home-overview-status" role="status"></p>
         <div class="home-panels">
           <section class="recipe-summary" aria-labelledby="home-movements-title">
-            <div class="home-receivables-heading"><h3 id="home-movements-title">Movimentações recentes</h3><button type="button" class="text-button" id="home-next-movement" aria-controls="home-movements" hidden>Próximo →</button></div>
+            <div class="home-receivables-heading"><h3 id="home-movements-title">Movimentações recentes</h3></div>
             <div id="home-movements"></div>
             <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
           </section>
           <section class="recipe-summary" aria-labelledby="home-receivables-title">
-            <div class="home-receivables-heading"><h3 id="home-receivables-title">A receber</h3><strong id="home-receivables-total" aria-label="Total a receber">—</strong><button type="button" class="text-button" id="home-next-receivable" aria-controls="home-receivables" hidden>Próximo →</button></div>
+            <div class="home-receivables-heading"><h3 id="home-receivables-title">A receber</h3><strong id="home-receivables-total" aria-label="Total a receber">—</strong></div>
             <div id="home-receivables"></div>
             <button class="text-button" type="button" data-home-section="customers">Ver clientes →</button>
           </section>
@@ -4281,9 +4280,8 @@ let homeCompany;
 let homeGeneration = 0;
 const reduceHomeMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function createHomeCycle(listId, nextId, rowSelector) {
+function createHomeCycle(listId, rowSelector) {
   const list = get(listId);
-  const next = get(nextId);
   const rows = () => list.querySelectorAll(':scope > ' + rowSelector);
   let timer;
   let index = 0;
@@ -4303,7 +4301,6 @@ function createHomeCycle(listId, nextId, rowSelector) {
   function sync() {
     clearInterval(timer);
     const canCycle = mobilePortrait.matches && !homePanel.hidden && rows().length > 1;
-    next.hidden = !canCycle;
     if (!canCycle || reduceHomeMotion.matches || document.hidden) return;
     timer = setInterval(() => {
       if (homePanel.hidden) { clearInterval(timer); return; }
@@ -4312,15 +4309,14 @@ function createHomeCycle(listId, nextId, rowSelector) {
           !document.querySelector('dialog[open]')) select(index + 1, true);
     }, 5000);
   }
-  next.addEventListener('click', () => select(index + 1, true));
   mobilePortrait.addEventListener('change', sync);
   reduceHomeMotion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   return () => { select(0); sync(); };
 }
 
-const resetReceivables = createHomeCycle('home-receivables', 'home-next-receivable', 'button');
-const resetMovements = createHomeCycle('home-movements', 'home-next-movement', 'article');
+const resetReceivables = createHomeCycle('home-receivables', 'button');
+const resetMovements = createHomeCycle('home-movements', 'article');
 
 function homeMoney(amount) {
   const cents = BigInt(amount);
