@@ -941,6 +941,15 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-empty .company-top .company-navigation button.mobile-menu-action[hidden]{display:none}
   #workspace.company-empty .company-top .company-navigation button[data-menu-action="picker-logout"] svg{color:#ef8e94}
 }
+
+@media(max-width:650px) and (orientation:portrait){
+  #company-home .home-heading [data-home-section="cash"],
+  #company-home .home-totals > div:has(#home-pending),
+  #company-home .home-panels > section[aria-labelledby="home-movements-title"],
+  #company-home .home-panels > section[aria-labelledby="home-receivables-title"]{display:none}
+  #company-home .home-totals > div:has(#home-balance){grid-column:1/-1}
+  #company-home .home-heading{min-height:0;margin-bottom:9px}
+}
 </style>
 </head>
 <body>
