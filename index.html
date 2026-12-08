@@ -1007,8 +1007,19 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-shell.company-empty{display:block}
   #workspace.company-empty #company-menu-backdrop{display:none}
   #workspace.company-empty.menu-open #company-menu-backdrop{position:fixed;z-index:4;inset:0;display:block;background:#0009;border:0}
-  #workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]{--card-min:74px;--card-max:132px}
-  #workspace #cash-panel .cash-items.product-grid{--card-min:65px;--card-max:116px}
+  #workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid],
+  #workspace #cash-panel .cash-items.product-grid{
+    --card-gap:8px;
+    --card-min:116px;
+    --card-max:168px;
+    gap:var(--card-gap);
+    grid-template-columns:repeat(auto-fill,minmax(min(var(--card-min),calc((100% - 2 * var(--card-gap))/3)),1fr))
+  }
+  #workspace #pricing-grid[data-view=grid] .catalog-price-tags{grid-template-columns:minmax(0,1fr);gap:3px}
+  #workspace #pricing-grid[data-view=grid] .catalog-price-tags>[data-platform]{
+    display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 4px
+  }
+  #workspace #pricing-grid[data-view=grid] .catalog-price-tags>[data-platform]>strong{white-space:nowrap}
 }
 
 @media(max-width:1100px) and (orientation:portrait){
