@@ -840,6 +840,65 @@ html[data-theme] body{background:var(--workspace-bg)}
 #axia-install-title{margin:0;font-size:1.16rem}
 #axia-install-help p{font-size:.9rem;line-height:1.45}
 #axia-install-help button{display:block;margin-left:auto}
+
+#mobile-company-nav,#mobile-cash-review{display:none}
+@media(max-width:650px) and (orientation:portrait){
+  #workspace.company-empty{--mobile-bar-height:60px}
+  #workspace.company-empty .company-main{padding:16px 12px calc(var(--mobile-bar-height) + 16px + env(safe-area-inset-bottom))}
+  #workspace.company-empty .company-main:has(#company-home:not([hidden])){padding:0 0 calc(var(--mobile-bar-height) + env(safe-area-inset-bottom))}
+  #workspace.company-empty #company-menu-toggle{display:none}
+  #workspace.company-empty #mobile-company-nav{position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;min-height:var(--mobile-bar-height);padding:5px 7px calc(5px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--workspace-surface)}
+  #mobile-company-nav button{display:grid;justify-items:center;align-content:center;gap:3px;border:0;border-radius:8px;min-height:44px;padding:4px;background:none;color:var(--muted);font:inherit;font-size:.69rem;font-weight:650;cursor:pointer}
+  #mobile-company-nav button[aria-current=page],#mobile-company-more[aria-expanded=true]{color:var(--workspace-logo);background:color-mix(in srgb,var(--workspace-logo) 12%,var(--workspace-field))}
+  #mobile-company-nav svg{width:20px;height:20px}
+  .mobile-menu-icon{width:18px;height:20px;background:linear-gradient(currentColor,currentColor) center 4px/16px 1.5px no-repeat,linear-gradient(currentColor,currentColor) center 9px/16px 1.5px no-repeat,linear-gradient(currentColor,currentColor) center 14px/16px 1.5px no-repeat}
+  #workspace.company-empty .company-top{width:min(83vw,290px);height:100dvh;gap:16px;padding:14px 12px calc(12px + env(safe-area-inset-bottom))}
+  #workspace.company-empty .company-navigation button{min-height:44px}
+  #workspace.company-empty .company-top .sidebar-label,#workspace.company-empty #sidebar-company-name{display:inline}
+  #workspace.company-empty .company-top .wordmark>div{display:block}
+  #workspace.company-empty .sidebar-brand-row .wordmark{margin-inline:4px}
+  #workspace.company-empty .company-top .company-navigation button{justify-content:flex-start;padding-inline:10px}
+  #workspace.company-empty #company-picker summary{justify-content:flex-start;padding:6px}
+  #workspace.company-empty .picker-actions{position:static;margin-top:5px;min-width:0}
+  #workspace .company-main h2{font-size:clamp(1.43rem,6vw,1.9rem);line-height:1.15}
+  #workspace .company-main input:not([type=color]):not([type=file]),#workspace .company-main select{font-size:16px}
+  #workspace .company-main .field input:not([type=color]):not([type=file]),#workspace .company-main .field select{min-height:44px}
+  #workspace .company-main .submit{min-height:44px}
+  #workspace .recipe-layout,#workspace .product-editor{grid-template-columns:minmax(0,1fr);gap:10px}
+  #workspace .recipe-fields,#workspace .recipe-summary{padding:11px}
+  #workspace .product-toolbar{gap:7px;margin-bottom:10px}
+  #workspace .product-toolbar label{min-width:0;flex:1 1 112px;font-size:.72rem}
+  #workspace .product-toolbar select{width:100%;min-width:0;padding-inline:6px;height:42px}
+  #workspace .product-views button{height:36px;width:37px}
+  #workspace .product-grid[data-view=grid]{gap:8px}
+  #workspace .product-grid:not(.cash-items)[data-view=grid]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #workspace .product-grid[data-view=grid] .product-details{padding:8px}
+  #workspace .product-grid[data-view=list] .product-details{gap:3px 8px}
+  #workspace .product-grid[data-view=list] .catalog-price-tags{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #workspace #home-banner{padding:16px 12px 24px;min-height:clamp(128px,23dvh,182px)}
+  #workspace #home-banner #home-title{font-size:clamp(1.25rem,6vw,1.75rem)}
+  #workspace .home-panels,#workspace .settings-layout,#workspace .customer-layout{grid-template-columns:minmax(0,1fr);gap:9px}
+  #workspace #company-home{padding-inline:0}
+  #workspace .home-content{padding-inline:12px}
+  #workspace .home-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #workspace .cash-heading{gap:8px}
+  #workspace .cash-heading label{min-width:0;width:min(51%,175px);font-size:.72rem}
+  #workspace .cash-heading select{height:42px}
+  #workspace .cash-search{margin-bottom:11px}
+  #workspace .cash-items.product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #workspace .cash-items .product-media{aspect-ratio:1}
+  #workspace .cash-items .product-details{padding:6px 4px}
+  #workspace .cash-stepper button{min-width:38px;min-height:38px}
+  #workspace .cash-cart{scroll-margin-block:12px calc(var(--mobile-bar-height) + 58px + env(safe-area-inset-bottom))}
+  #workspace #cash-panel:has(#mobile-cash-review:not([hidden])){padding-bottom:53px}
+  #workspace #mobile-cash-review:not([hidden]){position:fixed;z-index:2;inset:auto 8px calc(var(--mobile-bar-height) + 5px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;min-height:43px;gap:6px;padding:6px 12px;border:0;border-radius:10px;background:var(--company-button,#087f5b);color:var(--company-on-button,#fff);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;box-shadow:0 4px 18px #0005}
+  #workspace #mobile-cash-review strong{white-space:nowrap}
+  #checkout-dialog,#customer-form-dialog,#customer-paid-dialog{max-height:calc(100dvh - 24px);overflow:auto}
+  #checkout-methods button,.checkout-answers button{min-height:44px}
+}
+@media(max-width:350px) and (orientation:portrait){
+  #workspace .cash-items.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -903,6 +962,12 @@ html[data-theme] body{background:var(--workspace-bg)}
     </div>
     </div>
   </aside>
+  <nav id="mobile-company-nav" aria-label="Navegação rápida">
+    <button type="button" data-mobile-section="0" data-pane="company-home"><span>Início</span></button>
+    <button type="button" data-mobile-section="recipes" data-pane="recipes-panel"><span>Produtos</span></button>
+    <button type="button" data-mobile-section="cash" data-pane="cash-panel"><span>Caixa</span></button>
+    <button type="button" id="mobile-company-more" aria-controls="company-sidebar" aria-expanded="false"><i class="mobile-menu-icon" aria-hidden="true"></i><span>Menu</span></button>
+  </nav>
   <div class="company-main">
     <section id="onboarding" aria-labelledby="company-title">
       <h2 id="company-title" tabindex="-1">Crie sua primeira empresa.</h2>
@@ -1187,6 +1252,7 @@ html[data-theme] body{background:var(--workspace-bg)}
         <h2 id="cash-title" tabindex="-1">Caixa</h2>
         <label for="cash-platform">Forma de venda<select id="cash-platform"></select></label>
       </div>
+      <button type="button" id="mobile-cash-review" aria-controls="cash-cart" hidden><span>Ver carrinho</span><strong id="mobile-cash-total"></strong></button>
       <p id="cash-status" class="notice" role="status"></p>
       <div id="cash-workspace" class="recipe-layout" hidden>
         <div class="recipe-fields cash-catalog">
@@ -1201,7 +1267,7 @@ html[data-theme] body{background:var(--workspace-bg)}
           </section>
           <p id="cash-no-results" class="cash-empty" role="status" hidden>Nenhum produto ou combo encontrado.</p>
         </div>
-        <aside class="recipe-summary cash-cart" aria-labelledby="cash-cart-title">
+        <aside id="cash-cart" class="recipe-summary cash-cart" aria-labelledby="cash-cart-title">
           <div class="cash-cart-heading"><h3 id="cash-cart-title">Carrinho</h3><button type="button" id="cash-clear" class="text-button" disabled>Limpar</button></div>
           <div id="cash-lines"></div>
           <div class="cash-total"><strong>Total a cobrar</strong><output id="cash-total" aria-live="polite">R$ 0,00</output></div>
@@ -1958,9 +2024,30 @@ async function logout() {
 get('logout').addEventListener('click', logout);
 const companyMenuToggle = get('company-menu-toggle');
 const companyNavigation = get('company-navigation');
+const mobileCompanyNav = get('mobile-company-nav');
+const mobileMore = get('mobile-company-more');
+const mobilePortrait = window.matchMedia('(max-width:650px) and (orientation:portrait)');
+for (const button of mobileCompanyNav.querySelectorAll('[data-mobile-section]')) {
+  const original = companyNavigation.querySelector('[data-section="' + button.dataset.mobileSection + '"]');
+  button.prepend(original.querySelector('svg').cloneNode(true));
+}
+
+mobileCompanyNav.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button === mobileMore) {
+    companyMenuToggle.click();
+    return;
+  }
+  companyNavigation.querySelector('[data-section="' + button.dataset.mobileSection + '"]').click();
+});
+mobilePortrait.addEventListener('change', () => {
+  if (!mobilePortrait.matches) setCompanyMenu(false);
+});
 function setCompanyMenu(open) {
   get('workspace').classList.toggle('menu-open', open);
   companyMenuToggle.setAttribute('aria-expanded', String(open));
+  mobileMore.setAttribute('aria-expanded', String(open));
 }
 function showCompanySection(button) {
   if (button.dataset.section !== '2') showCompanyPane('company-home');
@@ -1998,7 +2085,7 @@ function showCompanySection(button) {
 }
 function closeCompanyMenu() {
   setCompanyMenu(false);
-  companyMenuToggle.focus();
+  (mobilePortrait.matches && !mobileMore.closest('#workspace').hidden && activeCompany ? mobileMore : companyMenuToggle).focus();
 }
 companyMenuToggle.addEventListener('click', () => {
   setCompanyMenu(true);
@@ -2036,6 +2123,10 @@ function updateCompanyPicker(company) {
   }
 }
 function showCompanyPane(id) {
+  for (const button of mobileCompanyNav.querySelectorAll('[data-pane]')) {
+    if (button.dataset.pane === id) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
   for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel','cash-flow-panel','customers-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
@@ -3274,6 +3365,13 @@ comboForm.addEventListener('submit', async event => {
 const cashPanel = get('cash-panel');
 const cashPlatform = get('cash-platform');
 const cashLines = get('cash-lines');
+const mobileCashReview = get('mobile-cash-review');
+mobileCashReview.addEventListener('click', () => {
+  const cart = get('cash-cart-title');
+  cart.tabIndex = -1;
+  cart.focus({ preventScroll: true });
+  cart.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+});
 const cartsByCompany = new Map();
 let cashCatalog;
 let cashGeneration = 0;
@@ -3373,6 +3471,8 @@ function paintCashCart() {
   get('cash-total').textContent = formatSaleCents(cashTotal(entries, platform));
   get('cash-clear').disabled = !entries.length;
   get('cash-checkout').disabled = !entries.length;
+  mobileCashReview.hidden = !entries.length;
+  get('mobile-cash-total').textContent = get('cash-total').textContent;
 }
 async function showCash() {
   showCompanyPane('cash-panel');
@@ -3382,6 +3482,7 @@ async function showCash() {
   const status = get('cash-status');
   status.textContent = 'Carregando…';
   get('cash-workspace').hidden = true;
+  mobileCashReview.hidden = true;
   try {
     const result = await readWorkspaceData('sales-catalog', companyId);
     if (cashPanel.hidden || run !== cashGeneration || companyId !== activeCompany?.id || result.companyId !== companyId) return;
