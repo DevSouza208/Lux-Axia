@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "node -e \"const fs=require('node:fs'); fs.mkdirSync('dist',{recursive:true}); fs.copyFileSync('index.html','dist/index.html'); fs.cpSync('login-photos','dist/login-photos',{recursive:true});\""
+    "build": "node pwa/build.cjs"
   }
 }
