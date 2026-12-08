@@ -984,6 +984,11 @@ html[data-theme] body{background:var(--workspace-bg)}
   #home-receivables-total{display:inline;margin-left:auto;color:var(--ink);font-size:.76rem;font-variant-numeric:tabular-nums;white-space:nowrap}
   #company-home #home-movements,#company-home #home-receivables{overflow:hidden}
 }
+
+@media(min-width:721px){
+  #company-sidebar:has(#company-picker[open]){z-index:10}
+  #company-picker .picker-actions{background:var(--workspace-surface);opacity:1;isolation:isolate}
+}
 </style>
 </head>
 <body>
