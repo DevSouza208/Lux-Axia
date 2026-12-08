@@ -622,7 +622,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 .catalog-load-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 .company-empty .company-main:has(#company-home:not([hidden])){display:block;padding:0}
-#company-home{width:100%;text-align:left;padding:0;zoom:.9}
+#company-home{width:100%;text-align:left;padding:0}
 #home-banner{min-height:clamp(195px,26vw,310px);margin:0;padding:24px max(24px,calc((100% - 1120px)/2)) clamp(42px,5vw,66px);border:0;border-radius:0;gap:16px;align-items:flex-end}
 #home-banner::before{background:linear-gradient(to top,var(--workspace-bg),transparent 48%),linear-gradient(90deg,#000d,transparent 72%)}
 #home-banner .company-avatar{width:clamp(52px,7vw,84px);height:clamp(52px,7vw,84px);flex:none;border-radius:14px;font-size:1.3rem}
@@ -676,6 +676,23 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 @media(max-width:720px) and (max-height:620px){
   #home-movements .flow-movement:nth-child(n+2),#home-receivables button:nth-child(n+2){display:none}
+}
+
+.home-side{display:grid;gap:10px;min-width:0}
+.home-ranking-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.home-ranking-heading small{color:var(--muted);font-size:.72rem;white-space:nowrap}
+#home-best-sellers{list-style:none;padding:0;margin:5px 0 0}
+#home-best-sellers li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:.86rem}
+#home-best-sellers li+li{border-top:1px solid var(--line)}
+#home-best-sellers span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home-best-sellers strong{white-space:nowrap}
+#home-best-sellers-empty{margin:6px 0 0;color:var(--muted);font-size:.8rem}
+#home-receivables button:nth-child(n+3){display:none}
+@media(max-width:720px) and (max-height:730px){
+  #home-best-sellers li:nth-child(n+3){display:none}
+}
+@media(max-height:550px){
+  #home-receivables button:nth-child(n+2),#home-best-sellers li:nth-child(n+3){display:none}
 }
 </style>
 </head>
@@ -791,11 +808,18 @@ html[data-theme] body{background:var(--workspace-bg)}
             <div id="home-movements"></div>
             <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
           </section>
+          <div class="home-side">
           <section class="recipe-summary" aria-labelledby="home-receivables-title">
             <h3 id="home-receivables-title">A receber</h3>
             <div id="home-receivables"></div>
             <button class="text-button" type="button" data-home-section="customers">Ver clientes →</button>
           </section>
+            <section class="recipe-summary" aria-labelledby="home-best-sellers-title">
+              <div class="home-ranking-heading"><h3 id="home-best-sellers-title">Mais vendidos</h3><small>Últimos 30 dias</small></div>
+              <ol id="home-best-sellers"></ol>
+              <p id="home-best-sellers-empty" hidden>Nenhuma venda de produto no período.</p>
+            </section>
+          </div>
         </div>
       </div>
     </section>
@@ -3638,11 +3662,27 @@ async function showHomeOverview() {
   for (const key of keys) get('home-' + key).textContent = '—';
   movements.replaceChildren();
   receivables.replaceChildren();
+  const bestSellers = get('home-best-sellers');
+  const rankingEmpty = get('home-best-sellers-empty');
+  bestSellers.replaceChildren();
+  rankingEmpty.hidden = true;
   status.textContent = 'Carregando resumo…';
   try {
     const data = await readWorkspaceData('overview', company.id);
     if (homePanel.hidden || run !== homeGeneration || company.id !== activeCompany?.id || company.id !== data.companyId) return;
     for (const key of keys) get('home-' + key).textContent = homeMoney(data.totals[key]);
+    const ranking = data.bestSellers || [];
+    rankingEmpty.hidden = Boolean(ranking.length);
+    bestSellers.replaceChildren(...ranking.map(item => {
+      const row = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = item.name;
+      name.title = item.name;
+      const units = document.createElement('strong');
+      units.textContent = item.units.toLocaleString('pt-BR') + ' un.';
+      row.append(name, units);
+      return row;
+    }));
     movements.replaceChildren(...(data.recent.length ? data.recent.map(item => {
       const row = document.createElement('article');
       row.className = 'flow-movement';
