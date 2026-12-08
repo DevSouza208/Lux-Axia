@@ -1053,6 +1053,48 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
   #recipe-cost-summary .recipe-summary-total{border:0;padding:0}
   #recipe-cost-summary .submit{margin-top:2px;min-height:44px;padding-block:7px}
 }
+/* Shared form scale, applied first to the product editor. */
+#workspace{
+  --form-title-size:1.75rem;
+  --form-section-size:1rem;
+  --form-label-size:.875rem;
+  --form-control-size:1rem;
+  --form-control-height:40px;
+  --form-panel-padding:16px;
+  --form-gap:10px;
+  --form-control-radius:8px;
+}
+#recipe-form{width:min(100%,1040px);margin-inline:auto}
+#recipe-form .product-form-heading{margin-bottom:14px}
+#workspace #recipe-form h2{font-size:var(--form-title-size);line-height:1.15}
+#recipe-form .product-form-heading button{padding-bottom:5px}
+#recipe-form .recipe-layout{gap:var(--form-gap)}
+#workspace #recipe-form :is(.recipe-fields,.recipe-summary){padding:var(--form-panel-padding)}
+#recipe-form h3{font-size:var(--form-section-size)}
+#recipe-form .field{gap:4px;margin-bottom:var(--form-gap);font-size:var(--form-label-size)}
+#recipe-form :is(.recipe-identity,.recipe-line,.company-fields) .field{margin-bottom:0}
+#recipe-form .field :is(input:not([type=file]),select,button.recipe-picker-trigger),
+#recipe-form .submit{
+  height:var(--form-control-height);min-height:var(--form-control-height);
+  padding:0 8px;border-radius:var(--form-control-radius);font-size:var(--form-control-size)
+}
+#recipe-form .recipe-identity{grid-template-columns:var(--form-control-height) minmax(0,1fr);gap:var(--form-gap);margin-bottom:var(--form-gap)}
+#recipe-form .recipe-photo-picker{width:var(--form-control-height);height:var(--form-control-height)}
+#recipe-form .recipe-photo-picker svg{width:18px;height:18px}
+#recipe-form .company-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:var(--form-gap)}
+#recipe-form .recipe-ingredients-heading{margin:10px 0 5px}
+#recipe-form .recipe-line{padding-block:8px;row-gap:5px}
+#recipe-form .remove-ingredient{min-height:var(--form-control-height)}
+#recipe-form .recipe-summary dl{gap:8px;margin:10px 0}
+#recipe-form .recipe-summary .recipe-summary-total{padding-top:8px}
+@media(max-width:1100px) and (orientation:portrait){
+  #workspace{--form-title-size:1.375rem;--form-control-height:44px;--form-panel-padding:10px;--form-gap:8px}
+  #recipe-form .product-form-heading{margin-bottom:10px}
+  #recipe-form .recipe-ingredients-heading button{min-height:44px;padding-block:4px}
+  #recipe-form .remove-ingredient{width:44px}
+  #recipe-form .recipe-summary dl{gap:4px 10px;margin:5px 0}
+  #recipe-form .recipe-summary .recipe-summary-total{padding-top:0}
+}
 </style>
 </head>
 <body>
