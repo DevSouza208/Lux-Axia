@@ -753,6 +753,29 @@ html[data-theme] body{background:var(--workspace-bg)}
 #settings-palette .palette-options input[type=color]{height:30px;min-height:30px;border-radius:7px}
 @media(max-width:760px){.settings-layout{grid-template-columns:1fr}}
 @media(max-width:450px){.settings-heading{align-items:flex-start;flex-wrap:wrap}}
+
+#company-settings-panel{width:min(100%,1060px)}
+.settings-heading{margin-bottom:12px}
+#company-settings-form #settings-artwork{position:relative;margin:0 0 14px;padding:0;border:0;border-radius:14px;background:var(--workspace-bg);overflow:hidden}
+#settings-artwork legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#settings-artwork #settings-artwork-preview{min-height:clamp(168px,32dvh,255px);padding:clamp(15px,3vw,24px);border:0;border-radius:0;gap:13px}
+#settings-artwork #settings-artwork-preview::before{background:linear-gradient(to top,var(--workspace-bg),transparent 65%),linear-gradient(90deg,#000b,transparent 72%)}
+#settings-artwork-preview .company-avatar{width:54px;height:54px;border-radius:12px;flex:none}
+#settings-artwork-preview h3{font-size:clamp(1.15rem,2.6vw,1.85rem);line-height:1.1}
+#settings-artwork-preview p{font-size:.82rem;margin-top:4px}
+.settings-media-controls{position:absolute;z-index:1;inset:10px 10px auto auto;display:flex;gap:6px;margin:0}
+.settings-upload{display:block;padding:6px 9px;border:1px solid #ffffff42;border-radius:8px;background:#181b1de8;font-size:.74rem}
+.settings-upload strong{color:#fff}
+.settings-upload:hover{background:#2c3234;border-color:#ffffff80}
+.settings-image-hint{padding:0 14px 8px;margin:0;font-size:.7rem}
+.settings-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:stretch;gap:12px}
+#company-settings-form .settings-card{min-width:0}
+#company-settings-form .settings-layout .company-fields{grid-template-columns:minmax(0,1fr)}
+#settings-palette .palette-previews{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+#settings-palette .palette-preview{min-height:54px;font-size:.66rem}
+#settings-palette .palette-card,#settings-palette .palette-sidebar{padding:5px;gap:4px}
+#settings-palette .palette-card{margin:4px}
+@media(max-width:760px){.settings-layout{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -892,23 +915,22 @@ html[data-theme] body{background:var(--workspace-bg)}
           <button type="submit" class="submit">Salvar alterações</button>
         </header>
         <p id="settings-status" class="notice" role="status"></p>
-        <div class="settings-layout">
           <fieldset id="settings-artwork" class="palette-fields settings-card">
             <legend>Identidade da empresa</legend>
             <div id="settings-artwork-preview" class="company-preview" aria-label="Prévia da logo e do banner"></div>
             <div class="settings-media-controls">
               <label class="settings-upload">
                 <input id="settings-logo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Alterar logo">
-                <strong>Alterar logo</strong><small>Imagem quadrada</small>
+                <strong>Alterar logo</strong>
               </label>
               <label class="settings-upload">
                 <input id="settings-banner" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Alterar banner">
-                <strong>Alterar banner</strong><small>Imagem horizontal</small>
+                <strong>Alterar banner</strong>
               </label>
             </div>
             <p class="settings-image-hint">JPG, PNG ou WebP · Até 3 MB por imagem</p>
           </fieldset>
-          <div class="settings-side">
+          <div class="settings-layout">
             <fieldset class="palette-fields settings-card">
               <legend>Dados da empresa</legend>
               <div class="company-fields">
@@ -929,7 +951,6 @@ html[data-theme] body{background:var(--workspace-bg)}
   </div>
 </fieldset>
           </div>
-        </div>
       </form>
     </section>
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
