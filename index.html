@@ -776,6 +776,8 @@ html[data-theme] body{background:var(--workspace-bg)}
 #settings-palette .palette-card,#settings-palette .palette-sidebar{padding:5px;gap:4px}
 #settings-palette .palette-card{margin:4px}
 @media(max-width:760px){.settings-layout{grid-template-columns:1fr}}
+
+.company-avatar:has(> img),.picker-avatar:has(> img),.home-ranking-thumb:has(> img){border:0;background:transparent}
 </style>
 </head>
 <body>
@@ -3841,10 +3843,8 @@ async function showHomeOverview() {
         const image = new Image();
         image.alt = '';
         image.decoding = 'async';
-        image.loading = 'lazy';
-        image.addEventListener('error', () => image.remove(), { once: true });
+        image.addEventListener('load', () => thumb.replaceChildren(image), { once: true });
         image.src = recipePhotoPath(item.id);
-        thumb.append(image);
       }
       const details = document.createElement('div');
       details.className = 'home-ranking-details';
