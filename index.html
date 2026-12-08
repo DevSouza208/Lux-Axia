@@ -1128,6 +1128,11 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
   #recipe-form .recipe-summary dl{gap:4px 10px;margin:5px 0}
   #recipe-form .recipe-summary .recipe-summary-total{padding-top:0}
 }
+#settings-catalog{margin-top:12px}
+#settings-catalog label{display:flex;align-items:center;gap:8px;font-weight:650}
+#settings-catalog input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+#settings-catalog .notice{margin:6px 0}
+#settings-catalog .field{margin-top:8px}
 </style>
 </head>
 <body>
@@ -1335,6 +1340,15 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
   </div>
 </fieldset>
           </div>
+        <fieldset class="palette-fields settings-card" id="settings-catalog">
+          <legend>Catálogo público</legend>
+          <label for="settings-catalog-public"><input id="settings-catalog-public" type="checkbox"> Publicar catálogo para integração</label>
+          <p class="notice">Quem tiver o endereço pode consultar nomes, fotos e preços de loja dos produtos e combos com preço salvo.</p>
+          <div class="field" id="settings-catalog-address" hidden>
+            <label for="settings-catalog-url">Endereço da API</label>
+            <input id="settings-catalog-url" type="url" readonly>
+          </div>
+        </fieldset>
       </form>
     </section>
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
@@ -2680,6 +2694,14 @@ for (const { kind, field } of settingsImages) {
 get('settings-name').addEventListener('change', updateSettingsArtwork);
 get('settings-industry').addEventListener('change', updateSettingsArtwork);
 
+function paintCatalogSettings(company) {
+  get('settings-catalog-public').checked = company.catalogPublic;
+  get('settings-catalog-address').hidden = !company.catalogPublic;
+  get('settings-catalog-url').value = company.catalogPublic ?
+    location.origin + '/api/public/v1/catalog/' + company.id : '';
+}
+get('settings-catalog-url').addEventListener('focus', event => event.currentTarget.select());
+
 get('company-settings').addEventListener('click', () => {
   if (!activeCompany) return;
   closePicker();
@@ -2689,6 +2711,7 @@ get('company-settings').addEventListener('click', () => {
   get('settings-name').value = activeCompany.name;
   get('settings-industry').value = activeCompany.industry;
   setPaletteControls('settings', activeCompany.palette);
+  paintCatalogSettings(activeCompany);
   for (const { kind, field } of settingsImages) clearSettingsImage(kind, field);
   updateSettingsArtwork();
   get('settings-status').textContent = '';
@@ -2701,8 +2724,8 @@ get('company-settings-form').addEventListener('submit', async event => {
   if (!activeCompany || submit.disabled) return;
   const companyId = activeCompany.id;
   const uploads = settingsImages.map(image => ({ ...image, file: image.field.files[0] })).filter(image => image.file);
-  const data = { companyId, name: get('settings-name').value, industry: get('settings-industry').value, palette: readPalette('settings') };
-  submit.disabled = settingsArtwork.disabled = true;
+  const data = { companyId, name: get('settings-name').value, industry: get('settings-industry').value, palette: readPalette('settings'), catalogPublic: get('settings-catalog-public').checked };
+  submit.disabled = settingsArtwork.disabled = get('settings-catalog-public').disabled = true;
   status.textContent = 'Salvando…';
   let imagesSaved = 0;
   try {
@@ -2716,6 +2739,7 @@ get('company-settings-form').addEventListener('submit', async event => {
     const result = await send('company-settings', data);
     if (activeCompany?.id === result.company.id) {
       updateCompanyPicker(result.company);
+      paintCatalogSettings(result.company);
       updateSettingsArtwork();
       status.textContent = 'Alterações salvas.';
     }
@@ -2724,7 +2748,7 @@ get('company-settings-form').addEventListener('submit', async event => {
     if (imagesSaved) updateSettingsArtwork();
     status.textContent = imagesSaved ? 'Parte das alterações foi salva. ' + error.message : error.message;
   } finally {
-    submit.disabled = settingsArtwork.disabled = false;
+    submit.disabled = settingsArtwork.disabled = get('settings-catalog-public').disabled = false;
   }
 });
 document.addEventListener('click', event => {

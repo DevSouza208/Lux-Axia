@@ -119,7 +119,7 @@ function encodeCompanyPalette(palette) {
 function companyView(company) {
   if (!company) return null;
   const { id, name, industry, logo_key, banner_key } = company;
-  return { ...(id ? { id } : {}), name, industry, palette: company.palette ? JSON.parse(company.palette) : null, logo: Boolean(logo_key), banner: Boolean(banner_key) };
+  return { ...(id ? { id } : {}), name, industry, catalogPublic: Boolean(company.catalog_public), palette: company.palette ? JSON.parse(company.palette) : null, logo: Boolean(logo_key), banner: Boolean(banner_key) };
 }
 
 function imageType(bytes) {
@@ -675,8 +675,75 @@ async function handleCashFlow(request, db, route, company) {
   return json({ id: data.id }, 201);
 }
 
+const publicCatalogHeaders = { 'Access-Control-Allow-Origin': '*' };
+const catalogIdPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const publicCatalogRoute = new RegExp('^public/v1/catalog/(' + catalogIdPattern +
+  ')(?:/items/(' + catalogIdPattern + ')(/photo)?)?$');
+const catalogIsPriced = `json_type(prices, '$.store') = 'integer' AND json_extract(prices, '$.store') BETWEEN 0 AND 999999999999`;
+
+async function publicCatalog(request, env, route) {
+  const fail = (message, status) => json({ error: message }, status, publicCatalogHeaders);
+  const match = route.match(publicCatalogRoute);
+  if (!match) return fail('Catálogo não encontrado.', 404);
+  if (request.method !== 'GET') return fail('Método inválido.', 405);
+  const [, companyId, itemId, photo] = match;
+  const db = env.DB;
+  const company = await db.prepare('SELECT id, name FROM companies WHERE id = ? AND catalog_public = 1')
+    .bind(companyId).first();
+  if (!company) return fail('Catálogo não encontrado.', 404);
+
+  if (photo) {
+    const item = await db.prepare(`SELECT r.photo_key FROM recipes r
+      JOIN recipe_sale_prices p ON p.recipe_id = r.id
+      JOIN companies c ON c.id = r.company_id AND c.catalog_public = 1
+      WHERE r.company_id = ? AND r.id = ? AND ${catalogIsPriced}`).bind(companyId, itemId).first();
+    const object = item?.photo_key && await env.COMPANY_ASSETS.get(item.photo_key);
+    if (!object) return fail('Foto não encontrada.', 404);
+    return new Response(object.body, { headers: {
+      ...publicCatalogHeaders,
+      'Content-Type': object.httpMetadata.contentType,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    } });
+  }
+
+  const url = new URL(request.url);
+  const limit = Number(url.searchParams.get('limit') ?? '50');
+  const cursor = url.searchParams.get('cursor') ?? '';
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+      (cursor && !new RegExp('^' + catalogIdPattern + '$').test(cursor))) {
+    return fail('Use um cursor válido e um limite entre 1 e 100.', 400);
+  }
+  const result = await db.prepare(`WITH catalog AS (
+      SELECT r.id, r.name, r.photo_key, p.prices, 'product' AS type FROM recipes r
+      JOIN recipe_sale_prices p ON p.recipe_id = r.id WHERE r.company_id = ?
+      UNION ALL
+      SELECT id, name, NULL, prices, 'combo' FROM combos WHERE company_id = ?
+    )
+    SELECT id, name, type, photo_key IS NOT NULL AS has_photo,
+      json_extract(prices, '$.store') AS price_cents
+    FROM catalog WHERE ${catalogIsPriced} AND id > ?
+      AND (? IS NULL OR id = ?) AND EXISTS (SELECT 1 FROM companies WHERE id = ? AND catalog_public = 1)
+    ORDER BY id LIMIT ?`).bind(companyId, companyId, itemId ? '' : cursor, itemId ?? null,
+      itemId ?? null, companyId, itemId ? 1 : limit + 1).all();
+  const items = result.results.slice(0, limit).map(item => ({
+    id: item.id,
+    type: item.type,
+    name: item.name,
+    priceCents: item.price_cents,
+    imageUrl: item.has_photo ? url.origin + '/api/public/v1/catalog/' + companyId + '/items/' + item.id + '/photo' : null
+  }));
+  if (itemId && !items.length) return fail('Produto não encontrado.', 404);
+  const context = { company, currency: 'BRL' };
+  const data = itemId ? { ...context, item: items[0] } : {
+    ...context, items, nextCursor: result.results.length > limit ? items.at(-1).id : null
+  };
+  return json(data, 200, publicCatalogHeaders);
+}
+
 async function handle({ request, env, params }) {
   const route = (Array.isArray(params.path) ? params.path : [params.path]).join('/');
+  if (route.startsWith('public/')) return publicCatalog(request, env, route);
   const method = request.method;
   if (method !== 'GET' && method !== 'POST') return problem('Método inválido.', 405);
   if (method === 'POST' && request.headers.get('Origin') !== new URL(request.url).origin) {
@@ -739,9 +806,13 @@ async function handle({ request, env, params }) {
     if (!name || name.length > 80 || !industries.includes(data.industry)) return problem('Informe o nome e o ramo da empresa.');
     if (data.palette !== undefined && !validCompanyPalette(data.palette)) return problem('Escolha três cores válidas.');
     const palette = data.palette ? encodeCompanyPalette(data.palette) : company.palette;
-    await db.prepare('UPDATE companies SET name = ?, industry = ?, palette = ? WHERE id = ? AND owner_id = ?')
-      .bind(name, data.industry, palette, company.id, id).run();
-    return json({ company: companyView({ ...company, name, industry: data.industry, palette }) });
+    if (data.catalogPublic !== undefined && typeof data.catalogPublic !== 'boolean') {
+      return problem('Escolha se o catálogo deve ficar público.');
+    }
+    const updated = await db.prepare(`UPDATE companies SET name = ?, industry = ?, palette = ?,
+      catalog_public = COALESCE(?, catalog_public) WHERE id = ? AND owner_id = ? RETURNING *`)
+      .bind(name, data.industry, palette, data.catalogPublic === undefined ? null : Number(data.catalogPublic), company.id, id).first();
+    return json({ company: companyView(updated) });
   }
   if (method === 'GET' && route === 'session') {
     const draft = company ? null : await db.prepare('SELECT * FROM company_drafts WHERE user_id = ?').bind(id).first();
