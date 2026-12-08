@@ -1263,6 +1263,15 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
         <button id="company-list-back" class="text-button" type="button">← Voltar ao início</button>
         <h2 id="company-list-title" tabindex="-1">Minhas empresas</h2>
       </div>
+      <button id="new-company" type="button" class="text-button">+ Nova empresa</button>
+      <form id="new-company-form" class="recipe-fields" hidden>
+        <div class="company-fields">
+          <div class="field"><label for="new-company-name">Nome da empresa</label><input id="new-company-name" maxlength="80" required></div>
+          <div class="field"><label for="new-company-industry">Ramo</label><select id="new-company-industry" required></select></div>
+        </div>
+        <button type="submit" class="submit">Criar empresa</button>
+        <p id="new-company-status" class="notice" role="status"></p>
+      </form>
       <div id="company-list" class="company-list"></div>
       <p id="company-list-status" class="notice" role="status"></p>
     </section>
@@ -1609,8 +1618,10 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
 </dialog>
 <dialog id="customer-paid-dialog" aria-labelledby="customer-paid-title">
   <form id="customer-paid-form">
-    <h2 id="customer-paid-title">Esse pagamento realmente foi realizado?</h2>
+    <h2 id="customer-paid-title">Registrar recebimento</h2>
     <p id="customer-paid-detail"></p>
+    <div class="field"><label for="customer-paid-amount">Valor recebido (R$)</label><input id="customer-paid-amount" inputmode="decimal" required></div>
+    <div class="field"><label for="customer-paid-method">Forma de recebimento</label><select id="customer-paid-method" required></select></div>
     <p id="customer-paid-status" class="notice" role="status"></p>
     <div class="image-crop-actions"><button type="button" id="customer-paid-cancel">Cancelar</button><button type="submit" class="submit">Sim, confirmar</button></div>
   </form>
@@ -1929,6 +1940,7 @@ function invalidateWorkspaceData(route) {
     combos: ['sales-catalog'],
     'cash-flow': ['cash-flow', 'overview'],
     'cash-checkout': ['cash-flow', 'customers', 'overview'],
+    'cash-void': ['cash-flow', 'customers', 'overview'],
     'cash-payment': ['cash-flow', 'customers', 'overview'],
     customers: ['customers', 'overview'],
     logout: null,
@@ -2386,6 +2398,7 @@ async function showCompanyList() {
   for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
   showCompanyPane('company-list-panel');
   get('company-list-title').focus();
+  get('new-company-form').hidden = true;
   const list = get('company-list');
   const status = get('company-list-status');
   const epoch = workspaceEpoch;
@@ -2442,6 +2455,36 @@ async function showCompanyList() {
     if (epoch === workspaceEpoch && !get('company-list-panel').hidden) status.textContent = error.message;
   }
 }
+const newCompanyForm = get('new-company-form');
+const newCompanyIndustry = get('new-company-industry');
+newCompanyIndustry.replaceChildren(...Array.from(industry.options, option => option.cloneNode(true)));
+let newCompanyRequest;
+get('new-company').addEventListener('click', () => {
+  newCompanyForm.hidden = !newCompanyForm.hidden;
+  if (!newCompanyForm.hidden) get('new-company-name').focus();
+});
+newCompanyForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  const status = get('new-company-status');
+  const name = get('new-company-name').value.trim();
+  const industry = newCompanyIndustry.value;
+  const signature = JSON.stringify([name, industry]);
+  if (newCompanyRequest?.signature !== signature) newCompanyRequest = { signature, id: crypto.randomUUID() };
+  button.disabled = true;
+  status.textContent = 'Criando…';
+  try {
+    await send('companies', { id: newCompanyRequest.id, name, industry });
+    newCompanyRequest = null;
+    newCompanyForm.reset();
+    status.textContent = '';
+    if (!get('company-list-panel').hidden) await showCompanyList();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 get('company-list-back').addEventListener('click', () => showCompanySection(companyNavigation.firstElementChild));
 get('switch-company').addEventListener('click', showCompanyList);
 get('picker-logout').addEventListener('click', logout);
@@ -3481,6 +3524,7 @@ async function showPricing() {
     }
     recipeData = recipes;
     recipeCompanyId = companyId;
+    recipesNeedingReview = new Set(catalog.recipes.filter(item => item.needsReview).map(item => item.id));
     savedRecipePrices = new Map(catalog.recipes.filter(item => item.prices).map(item => [item.id, item.prices]));
     if (!recipes.recipes.length) {
       status.textContent = 'Crie um produto com receita pra calcular o preço de venda.';
@@ -3528,6 +3572,7 @@ rateForm.addEventListener('submit', async event => {
 const salesPlatforms = Object.keys(platformLabels);
 const saveProductPrices = get('save-product-prices');
 let savedRecipePrices = new Map();
+let recipesNeedingReview = new Set();
 
 function formatSaleCents(value) {
   const cents = BigInt(value);
@@ -3546,7 +3591,8 @@ function pricingTarget(recipe, profit) {
 }
 function paintSavedPrices() {
   const saved = savedRecipePrices.get(pricingPicker.value);
-  get('pricing-saved').textContent = saved ? 'Preços vigentes no Caixa: ' +
+  const review = recipesNeedingReview.has(pricingPicker.value);
+  get('pricing-saved').textContent = saved ? (review ? 'Revisar preços · ' : '') + 'Preços vigentes no Caixa: ' +
     salesPlatforms.map(key => platformLabels[key] + ' ' + formatSaleCents(saved[key])).join(' · ') : '';
 }
 saveProductPrices.addEventListener('click', async () => {
@@ -3567,6 +3613,7 @@ saveProductPrices.addEventListener('click', async () => {
     await send('recipe-sale-prices', { companyId, recipeId, prices: values });
     if (pricingPanel.hidden || activeCompany?.id !== companyId || priceStore !== savedRecipePrices) return;
     savedRecipePrices.set(recipeId, values);
+    recipesNeedingReview.delete(recipeId);
     paintSavedPrices();
     status.textContent = 'Preços de venda salvos.';
   } catch (error) {
@@ -3814,7 +3861,7 @@ function paintCashCatalog() {
     const cards = items.filter(item => item.kind === kind).map(item => catalogCard(item.name, {
       photo: kind === 'recipe' && item.photo ? recipePhotoPath(item.id) : null,
       combo: kind === 'combo',
-      amount: formatSaleCents(item.prices[platform]),
+      amount: formatSaleCents(item.prices[platform]) + (item.needsReview ? ' · Revisar preço' : ''),
       open: () => setCartUnits(item.key, 1)
     }));
     get(groupId).hidden = Boolean(query && !cards.length);
@@ -3842,7 +3889,7 @@ function paintCashCart() {
     title.textContent = item.name;
     const subtotal = document.createElement('small');
     const amount = BigInt(item.prices[platform]);
-    subtotal.textContent = units + ' × ' + formatSaleCents(amount) + ' = ' + formatSaleCents(amount * BigInt(units));
+    subtotal.textContent = units + ' × ' + formatSaleCents(amount) + ' = ' + formatSaleCents(amount * BigInt(units)) + (item.needsReview ? ' · Revisar preço' : '');
     detail.append(title, subtotal);
     const controls = document.createElement('div');
     controls.className = 'cash-stepper';
@@ -3983,9 +4030,29 @@ async function loadCashFlow() {
       const meta = document.createElement('small');
       const stamp = movement.paid_at || movement.created_at;
       const method = checkoutMethodNames[movement.payment_method];
-      const type = movement.kind === 'exit' ? 'Saída' : movement.kind === 'entry' ? 'Entrada' : movement.paid_at ? 'Venda paga' : 'Pagamento pendente';
+      const type = movement.voided_at ? 'Estornado' : movement.sale_id ? 'Recebimento' :
+        movement.kind === 'exit' ? 'Saída' : movement.kind === 'entry' ? 'Entrada' :
+        movement.remaining === '0' ? 'Venda paga' : 'A receber: ' + formatSaleCents(movement.remaining);
       meta.textContent = [type, platformLabels[movement.platform], method, movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'))].filter(Boolean).join(' · ');
       row.append(label, amount, meta);
+      if (movement.kind === 'sale' && !movement.voided_at) {
+        const reverse = document.createElement('button');
+        reverse.type = 'button';
+        reverse.className = 'text-button';
+        reverse.textContent = 'Estornar venda';
+        reverse.addEventListener('click', async () => {
+          if (!window.confirm('Estornar a venda e seus recebimentos nos registros do Lux Axia? Devoluções ao cliente são feitas fora do app.')) return;
+          reverse.disabled = true;
+          try {
+            await send('cash-void', { id: movement.id, companyId });
+            if (companyId === activeCompany?.id && !flowPanel.hidden) await loadCashFlow();
+          } catch (error) {
+            status.textContent = error.message;
+            reverse.disabled = false;
+          }
+        });
+        row.append(reverse);
+      }
       return row;
     }) : [emptyCashMessage(query.get('year') ? 'Nenhum lançamento neste período.' : 'Nenhum lançamento ainda.')]));
     status.textContent = '';
@@ -4044,6 +4111,11 @@ const customerFormDialog = get('customer-form-dialog');
 const customerForm = get('customer-form');
 const paidDialog = get('customer-paid-dialog');
 const paidForm = get('customer-paid-form');
+const paidAmount = get('customer-paid-amount');
+const paidMethod = get('customer-paid-method');
+paidMethod.replaceChildren(new Option('Selecione', ''), ...Object.entries(checkoutMethodNames)
+  .filter(([key]) => key !== 'later').map(([key, label]) => new Option(label, key)));
+let receiptRequest;
 const checkoutDeferred = get('checkout-deferred');
 const checkoutCustomer = get('checkout-customer');
 const checkoutSaveDebt = get('checkout-save-debt');
@@ -4130,23 +4202,28 @@ async function showCustomer(id) {
     debts.replaceChildren(...(data.debts.length ? data.debts.map(debt => {
       const row = document.createElement('article');
       row.className = 'flow-movement';
-      row.dataset.kind = debt.paid_at ? 'entry' : 'pending';
+      const remaining = BigInt(debt.remaining);
+      row.dataset.kind = remaining > 0n ? 'pending' : 'entry';
       const label = document.createElement('strong');
       label.textContent = debt.description;
       const amount = document.createElement('strong');
-      amount.textContent = formatSaleCents(debt.amount_cents);
+      amount.textContent = formatSaleCents(remaining > 0n ? remaining : debt.amount_cents);
       const meta = document.createElement('small');
       const stamp = debt.paid_at || debt.created_at;
-      meta.textContent = (debt.paid_at ? 'Pago em ' : 'Em aberto desde ') + movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'));
+      const date = movementDate.format(new Date(stamp.replace(' ', 'T') + 'Z'));
+      meta.textContent = debt.voided_at ? 'Venda estornada' : debt.paid_at ? 'Pago em ' + date :
+        remaining === 0n ? 'Quitada em recebimentos' : 'Em aberto · venda de ' + date;
       row.append(label, amount, meta);
-      if (!debt.paid_at) {
+      if (remaining > 0n) {
         const paid = document.createElement('button');
         paid.type = 'button';
         paid.className = 'text-button';
-        paid.textContent = 'Marcar como pago';
+        paid.textContent = 'Registrar recebimento';
         paid.addEventListener('click', () => {
-          debtToPay = { id: debt.id, companyId, customerId: id };
-          get('customer-paid-detail').textContent = formatSaleCents(debt.amount_cents) + ' · ' + debt.description;
+          debtToPay = { id: debt.id, companyId, customerId: id, remaining };
+          paidAmount.value = String(remaining / 100n) + ',' + String(remaining % 100n).padStart(2, '0');
+          paidMethod.value = '';
+          get('customer-paid-detail').textContent = 'Em aberto: ' + formatSaleCents(remaining) + ' · ' + debt.description;
           get('customer-paid-status').textContent = '';
           paidDialog.showModal();
         });
@@ -4274,11 +4351,20 @@ paidForm.addEventListener('submit', async event => {
   if (!debtToPay || submit.disabled) return;
   const cancel = get('customer-paid-cancel');
   const status = get('customer-paid-status');
-  const { id, companyId, customerId } = debtToPay;
+  const { id, companyId, customerId, remaining } = debtToPay;
+  const amount = decimalInteger(paidAmount.value, 2);
+  const payment = paidMethod.value;
+  if (!Number.isSafeInteger(amount) || amount < 1 || BigInt(amount) > remaining || !payment) {
+    status.textContent = 'Informe a forma de recebimento e um valor até ' + formatSaleCents(remaining) + '.';
+    return;
+  }
+  const signature = JSON.stringify([companyId, id, amount, payment]);
+  if (receiptRequest?.signature !== signature) receiptRequest = { signature, id: crypto.randomUUID() };
   submit.disabled = cancel.disabled = true;
   status.textContent = 'Confirmando…';
   try {
-    await send('cash-payment', { id, companyId });
+    await send('cash-payment', { id, companyId, amount, payment, receiptId: receiptRequest.id });
+    receiptRequest = null;
     paidDialog.close();
     if (!customersPanel.hidden && companyId === activeCompany?.id) await refreshCustomers(customerId);
   } catch (error) {
@@ -4336,7 +4422,10 @@ async function registerCheckout(paid, customerId) {
   const platform = cashPlatform.value;
   const entries = cashItems().filter(item => cart.has(item.key)).map(item => ({ item, units: cart.get(item.key) }));
   if (!entries.length) return;
-  const data = { companyId, platform, amount: cashTotal(entries, platform).toString(),
+  const reviewing = entries.filter(({ item }) => item.needsReview);
+  if (reviewing.length && !window.confirm('Estes preços precisam de revisão: ' +
+      reviewing.map(({ item }) => item.name).join(', ') + '. Registrar com os preços atuais?')) return;
+  const data = { companyId, platform, reviewedPrices: reviewing.length > 0, amount: cashTotal(entries, platform).toString(),
     payment: selectedCheckoutMethod === 'later' ? null : selectedCheckoutMethod, paid, customerId,
     items: entries.map(({ item, units }) => ({ key: item.key, units })) };
   const signature = JSON.stringify(data);
@@ -4354,6 +4443,12 @@ async function registerCheckout(paid, customerId) {
     cashPlatform.focus();
   } catch (error) {
     status.textContent = error.message;
+    if (error.message.includes('preços que precisam de revisão')) {
+      invalidateWorkspaceData('recipe-sale-prices');
+      checkout.close();
+      await showCash();
+      get('cash-status').textContent = error.message;
+    }
   } finally {
     for (const control of controls) control.disabled = false;
   }

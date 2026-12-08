@@ -384,11 +384,11 @@ async function handleSales(request, db, route, company) {
   if (request.method === 'GET' && route === 'sales-catalog') {
     const [recipes, combos, items] = await db.batch([
       db.prepare(`
-        SELECT r.id, r.name, r.photo_key, p.prices FROM recipes r
+        SELECT r.id, r.name, r.photo_key, p.prices, p.needs_review FROM recipes r
         LEFT JOIN recipe_sale_prices p ON p.recipe_id = r.id
         WHERE r.company_id = ? ORDER BY r.name COLLATE NOCASE, r.id
       `).bind(companyId),
-      db.prepare('SELECT id, name, profit_cents, prices FROM combos WHERE company_id = ? ORDER BY name COLLATE NOCASE, id').bind(companyId),
+      db.prepare('SELECT id, name, profit_cents, prices, needs_review FROM combos WHERE company_id = ? ORDER BY name COLLATE NOCASE, id').bind(companyId),
       db.prepare(`
         SELECT i.combo_id, i.recipe_id, i.units FROM combo_items i JOIN combos c ON c.id = i.combo_id
         WHERE c.company_id = ? ORDER BY i.combo_id, i.recipe_id
@@ -401,9 +401,9 @@ async function handleSales(request, db, route, company) {
     }
     return json({
       companyId,
-      recipes: recipes.results.map(row => ({ id: row.id, name: row.name, photo: Boolean(row.photo_key), prices: row.prices ? JSON.parse(row.prices) : null })),
+      recipes: recipes.results.map(row => ({ id: row.id, name: row.name, photo: Boolean(row.photo_key), needsReview: Boolean(row.needs_review), prices: row.prices ? JSON.parse(row.prices) : null })),
       combos: combos.results.map(row => ({
-        id: row.id, name: row.name, profitCents: row.profit_cents, prices: JSON.parse(row.prices), items: lines.get(row.id) || []
+        id: row.id, name: row.name, profitCents: row.profit_cents, needsReview: Boolean(row.needs_review), prices: JSON.parse(row.prices), items: lines.get(row.id) || []
       }))
     });
   }
@@ -417,7 +417,7 @@ async function handleSales(request, db, route, company) {
     const result = await db.prepare(`
       INSERT INTO recipe_sale_prices (recipe_id, prices)
       SELECT id, ? FROM recipes WHERE id = ? AND company_id = ?
-      ON CONFLICT(recipe_id) DO UPDATE SET prices = excluded.prices
+      ON CONFLICT(recipe_id) DO UPDATE SET prices = excluded.prices, needs_review = 0
     `).bind(prices, data.recipeId, companyId).run();
     return result.meta.changes ? json({ ok: true }) : problem('Produto não encontrado.', 404);
   }
@@ -439,7 +439,7 @@ async function handleSales(request, db, route, company) {
   const mutations = id === undefined
     ? [db.prepare('INSERT INTO combos (id, company_id, name, profit_cents, prices) VALUES (?, ?, ?, ?, ?)').bind(comboId, companyId, name, profitCents, prices)]
     : [
-      db.prepare('UPDATE combos SET name = ?, profit_cents = ?, prices = ? WHERE id = ? AND company_id = ?').bind(name, profitCents, prices, comboId, companyId),
+      db.prepare('UPDATE combos SET name = ?, profit_cents = ?, prices = ?, needs_review = 0 WHERE id = ? AND company_id = ?').bind(name, profitCents, prices, comboId, companyId),
       db.prepare('DELETE FROM combo_items WHERE combo_id = ?').bind(comboId)
     ];
   await db.batch([...mutations, ...items.map(item => db.prepare(
@@ -452,6 +452,10 @@ async function handleSales(request, db, route, company) {
 const paymentMethods = ['pix', 'cash', 'debit', 'credit', 'platform', 'other'];
 
 
+const saleRemaining = (alias) => `CASE WHEN ${alias}.paid_at IS NOT NULL OR ${alias}.voided_at IS NOT NULL THEN 0 ELSE
+  ${alias}.amount_cents - COALESCE((SELECT SUM(receipt.amount_cents) FROM cash_movements receipt
+    WHERE receipt.company_id = ${alias}.company_id AND receipt.sale_id = ${alias}.id AND receipt.voided_at IS NULL), 0) END`;
+
 async function handleCustomers(request, db, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const companyId = company.id;
@@ -463,20 +467,21 @@ async function handleCustomers(request, db, company) {
         'SELECT id, first_name, last_name, phone FROM customers WHERE company_id = ? AND id = ?'
       ).bind(companyId, id).first();
       if (!customer && id !== 'legacy') return problem('Cliente não encontrado.', 404);
-      const filter = id === 'legacy' ? 'customer_id IS NULL AND paid_at IS NULL' : 'customer_id = ?';
-      const debts = await db.prepare(`SELECT id, description, amount_cents, created_at, paid_at
-        FROM cash_movements WHERE company_id = ? AND kind = 'sale' AND ${filter}
-        ORDER BY paid_at IS NOT NULL, created_at DESC, id DESC`).bind(...(customer ? [companyId, id] : [companyId])).all();
+      const filter = id === 'legacy' ? 'customer_id IS NULL' : 'customer_id = ?';
+      const debts = await db.prepare(`SELECT id, description, amount_cents, created_at, paid_at, voided_at,
+        CAST((${saleRemaining('m')}) AS TEXT) AS remaining
+        FROM cash_movements m WHERE company_id = ? AND kind = 'sale' AND ${filter} ${id === 'legacy' ? `AND (${saleRemaining('m')}) > 0` : ''}
+        ORDER BY (${saleRemaining('m')}) = 0, created_at DESC, id DESC`).bind(...(customer ? [companyId, id] : [companyId])).all();
       return json({ companyId, customer, debts: debts.results });
     }
     const [customers, legacy] = await db.batch([
       db.prepare(`SELECT c.id, c.first_name, c.last_name, c.phone,
-        CAST(COALESCE(SUM(m.amount_cents), 0) AS TEXT) AS pending
+        CAST(COALESCE(SUM(${saleRemaining('m')}), 0) AS TEXT) AS pending
         FROM customers c LEFT JOIN cash_movements m ON m.company_id = c.company_id AND m.customer_id = c.id
           AND m.kind = 'sale' AND m.paid_at IS NULL
         WHERE c.company_id = ? GROUP BY c.id ORDER BY c.first_name COLLATE NOCASE, c.last_name COLLATE NOCASE, c.id`).bind(companyId),
-      db.prepare(`SELECT CAST(COALESCE(SUM(amount_cents), 0) AS TEXT) AS pending, COUNT(*) AS count
-        FROM cash_movements WHERE company_id = ? AND kind = 'sale' AND paid_at IS NULL AND customer_id IS NULL`).bind(companyId)
+      db.prepare(`SELECT CAST(COALESCE(SUM(${saleRemaining('m')}), 0) AS TEXT) AS pending, COUNT(*) AS count
+        FROM cash_movements m WHERE company_id = ? AND kind = 'sale' AND customer_id IS NULL AND (${saleRemaining('m')}) > 0`).bind(companyId)
     ]);
     return json({ companyId, customers: customers.results, legacy: legacy.results[0] });
   }
@@ -504,28 +509,39 @@ async function workspaceOverview(db, company) {
   const companyId = company.id;
   const [totals, recent, receivables, bestSellers] = await db.batch([
     db.prepare(`SELECT
-      CAST(COALESCE(SUM(CASE WHEN kind = 'sale' AND date(paid_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS sales,
+      CAST(COALESCE(SUM(CASE WHEN kind = 'sale' AND date(created_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS sales,
       CAST(COALESCE(SUM(CASE WHEN kind = 'exit' AND date(paid_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS expenses,
       CAST(COALESCE(SUM(CASE WHEN paid_at IS NULL THEN 0 WHEN kind = 'exit' THEN -amount_cents ELSE amount_cents END), 0) AS TEXT) AS balance,
-      CAST(COALESCE(SUM(CASE WHEN kind = 'sale' AND paid_at IS NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS pending
-      FROM cash_movements WHERE company_id = ?`).bind(companyId),
+      CAST(COALESCE(SUM(CASE WHEN kind = 'sale' THEN (${saleRemaining('m')}) ELSE 0 END), 0) AS TEXT) AS pending
+      FROM cash_movements m WHERE company_id = ? AND voided_at IS NULL`).bind(companyId),
     db.prepare(`SELECT kind, description, paid_at, amount_cents FROM cash_movements
-      WHERE company_id = ? AND paid_at IS NOT NULL ORDER BY paid_at DESC, id DESC LIMIT 5`).bind(companyId),
-    db.prepare(`SELECT c.id, c.first_name, c.last_name, CAST(SUM(m.amount_cents) AS TEXT) AS pending
+      WHERE company_id = ? AND paid_at IS NOT NULL AND voided_at IS NULL ORDER BY paid_at DESC, id DESC LIMIT 5`).bind(companyId),
+    db.prepare(`SELECT c.id, c.first_name, c.last_name, CAST(SUM(${saleRemaining('m')}) AS TEXT) AS pending
       FROM cash_movements m LEFT JOIN customers c ON c.company_id = m.company_id AND c.id = m.customer_id
-      WHERE m.company_id = ? AND m.kind = 'sale' AND m.paid_at IS NULL
-      GROUP BY c.id, c.first_name, c.last_name ORDER BY SUM(m.amount_cents) DESC, c.id LIMIT 4`).bind(companyId),
-    db.prepare(`SELECT r.id, r.photo_key IS NOT NULL AS photo,
-        COALESCE(r.name, MAX(json_extract(line.value, '$.name'))) AS name,
-        SUM(json_extract(line.value, '$.units')) AS units
-      FROM cash_movements m JOIN json_each(m.items) AS line
-      LEFT JOIN recipes r ON r.company_id = m.company_id
-        AND r.id = substr(json_extract(line.value, '$.key'), 8)
-      WHERE m.company_id = ? AND m.kind = 'sale'
-        AND m.paid_at >= datetime(date('now', '-3 hours', '-29 days'), '+3 hours')
-        AND json_extract(line.value, '$.key') LIKE 'recipe:%'
-      GROUP BY json_extract(line.value, '$.key'), r.id, r.photo_key, r.name
-      ORDER BY units DESC, name COLLATE NOCASE, json_extract(line.value, '$.key') LIMIT 3`).bind(companyId)
+      WHERE m.company_id = ? AND m.kind = 'sale' AND (${saleRemaining('m')}) > 0
+      GROUP BY c.id, c.first_name, c.last_name ORDER BY SUM(${saleRemaining('m')}) DESC, c.id LIMIT 4`).bind(companyId),
+    db.prepare(`WITH sold AS (
+        SELECT json_extract(line.value, '$.key') AS item_key, json_extract(line.value, '$.name') AS name,
+          json_extract(line.value, '$.units') AS units, json_extract(line.value, '$.components') AS components
+        FROM cash_movements m JOIN json_each(m.items) line
+        WHERE m.company_id = ? AND m.kind = 'sale' AND m.voided_at IS NULL
+          AND m.created_at >= datetime(date('now', '-3 hours', '-29 days'), '+3 hours')
+      ), units AS (
+        SELECT substr(item_key, 8) AS recipe_id, name, units FROM sold WHERE item_key LIKE 'recipe:%'
+        UNION ALL
+        SELECT json_extract(part.value, '$.recipeId'), json_extract(part.value, '$.name'),
+          sold.units * json_extract(part.value, '$.units')
+        FROM sold JOIN json_each(sold.components) part WHERE item_key LIKE 'combo:%'
+        UNION ALL
+        SELECT part.recipe_id, NULL, sold.units * part.units FROM sold
+        JOIN combo_items part ON part.combo_id = substr(sold.item_key, 7)
+        WHERE sold.item_key LIKE 'combo:%' AND sold.components IS NULL
+      )
+      SELECT units.recipe_id AS id, r.photo_key IS NOT NULL AS photo,
+        COALESCE(r.name, MAX(units.name), 'Produto') AS name, SUM(units.units) AS units
+      FROM units LEFT JOIN recipes r ON r.company_id = ? AND r.id = units.recipe_id
+      GROUP BY units.recipe_id, r.photo_key, r.name
+      ORDER BY units DESC, name COLLATE NOCASE, units.recipe_id LIMIT 3`).bind(companyId, companyId)
   ]);
   return json({ companyId, totals: totals.results[0], recent: recent.results, receivables: receivables.results, bestSellers: bestSellers.results });
 }
@@ -558,12 +574,13 @@ async function handleCashFlow(request, db, route, company) {
       db.prepare(`SELECT
         CAST(COALESCE(SUM(CASE WHEN kind <> 'exit' AND paid_at IS NOT NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS entries,
         CAST(COALESCE(SUM(CASE WHEN kind = 'exit' THEN amount_cents ELSE 0 END), 0) AS TEXT) AS exits
-        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL${period}`).bind(...scope),
-      db.prepare(`SELECT id, kind, amount_cents, description, payment_method, platform, created_at, paid_at
-        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL${period}
+        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL AND voided_at IS NULL${period}`).bind(...scope),
+      db.prepare(`SELECT id, kind, amount_cents, description, payment_method, platform, created_at, paid_at, sale_id, voided_at,
+          CAST((${saleRemaining('m')}) AS TEXT) AS remaining
+        FROM cash_movements m WHERE company_id = ? AND (paid_at IS NOT NULL OR kind = 'sale')${period}
         ORDER BY ${orders[sort]} LIMIT ? OFFSET ?`).bind(...scope, pageSize + 1, (page - 1) * pageSize),
       db.prepare(`SELECT DISTINCT strftime('%Y', ${date}, '-3 hours') AS year
-        FROM cash_movements WHERE company_id = ? AND paid_at IS NOT NULL ORDER BY year DESC`).bind(companyId)
+        FROM cash_movements WHERE company_id = ? AND (paid_at IS NOT NULL OR kind = 'sale') ORDER BY year DESC`).bind(companyId)
     ]);
     return json({ companyId, totals: totals.results[0], movements: history.results.slice(0, pageSize),
       hasMore: history.results.length > pageSize, years: years.results.map(row => row.year) });
@@ -572,10 +589,27 @@ async function handleCashFlow(request, db, route, company) {
   const data = await bodyOf(request);
   if (data?.companyId !== companyId) return problem('A empresa ativa mudou. Abra a seção de novo.', 409);
   if (typeof data.id !== 'string' || !/^[0-9a-f-]{36}$/.test(data.id)) return problem('Lançamento inválido.');
-  if (route === 'cash-payment') {
-    const result = await db.prepare(`UPDATE cash_movements SET paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP)
-      WHERE company_id = ? AND id = ? AND kind = 'sale'`).bind(companyId, data.id).run();
+  if (route === 'cash-void') {
+    const result = await db.prepare(`UPDATE cash_movements SET voided_at = COALESCE(voided_at, CURRENT_TIMESTAMP)
+      WHERE company_id = ? AND (id = ? OR sale_id = ?)
+        AND EXISTS (SELECT 1 FROM cash_movements sale WHERE sale.company_id = ? AND sale.id = ? AND sale.kind = 'sale')`)
+      .bind(companyId, data.id, data.id, companyId, data.id).run();
     return result.meta.changes ? json({ ok: true }) : problem('Venda não encontrada.', 404);
+  }
+  if (route === 'cash-payment') {
+    if (!paymentMethods.includes(data.payment) || !Number.isSafeInteger(data.amount) || data.amount < 1 ||
+        typeof data.receiptId !== 'string' || !/^[0-9a-f-]{36}$/.test(data.receiptId)) return problem('Informe um valor e a forma de recebimento.');
+    await db.prepare(`INSERT INTO cash_movements
+      (company_id, id, kind, amount_cents, description, payment_method, customer_id, sale_id, paid_at)
+      SELECT m.company_id, ?, 'entry', ?, 'Recebimento · ' || m.description, ?, m.customer_id, m.id, CURRENT_TIMESTAMP
+      FROM cash_movements m WHERE m.company_id = ? AND m.id = ? AND m.kind = 'sale'
+        AND m.amount_cents > 0 AND (${saleRemaining('m')}) >= ?
+      ON CONFLICT(company_id, id) DO NOTHING`)
+      .bind(data.receiptId, data.amount, data.payment, companyId, data.id, data.amount).run();
+    const receipt = await db.prepare(`SELECT id FROM cash_movements
+      WHERE company_id = ? AND id = ? AND sale_id = ? AND amount_cents = ? AND payment_method = ?`)
+      .bind(companyId, data.receiptId, data.id, data.amount, data.payment).first();
+    return receipt ? json({ ok: true }) : problem('O valor em aberto mudou. Confira a ficha do cliente.', 409);
   }
   const existing = await db.prepare('SELECT id FROM cash_movements WHERE company_id = ? AND id = ?').bind(companyId, data.id).first();
   if (existing) return json({ id: existing.id });
@@ -616,7 +650,11 @@ async function handleCashFlow(request, db, route, company) {
       const item = products.get(line.key);
       const price = item?.prices?.[platform];
       if (!Number.isSafeInteger(price) || price < 0) return problem('Um item ficou indisponível. Reabra o Caixa.', 409);
-      lines.push({ ...line, name: item.name, unitPriceCents: price });
+      if (item.needsReview && data.reviewedPrices !== true) return problem('Confirme os preços que precisam de revisão.', 409);
+      const components = item.items?.map(part => ({
+        ...part, name: products.get('recipe:' + part.recipeId)?.name
+      }));
+      lines.push({ key: line.key, units: line.units, name: item.name, unitPriceCents: price, components });
       total += BigInt(price) * BigInt(line.units);
     }
     if (total.toString() !== String(amount) || total > BigInt(Number.MAX_SAFE_INTEGER)) {
@@ -666,7 +704,7 @@ async function handle({ request, env, params }) {
   `).bind(id).first();
   if (route === 'overview' && method === 'GET') return workspaceOverview(db, company);
   if (route === 'customers') return handleCustomers(request, db, company);
-  if (['cash-flow', 'cash-checkout', 'cash-payment'].includes(route)) return handleCashFlow(request, db, route, company);
+  if (['cash-flow', 'cash-checkout', 'cash-payment', 'cash-void'].includes(route)) return handleCashFlow(request, db, route, company);
   if (route === 'sales-catalog' || route === 'recipe-sale-prices' || route === 'combos') return handleSales(request, db, route, company);
   const recipePhoto = route.match(/^recipes\/([0-9a-f-]{36})\/photo$/);
   if (recipePhoto) return handleCatalogPhoto(request, env, company, 'recipes', recipePhoto[1]);
@@ -675,6 +713,16 @@ async function handle({ request, env, params }) {
   if (method === 'GET' && route === 'companies') {
     const rows = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id').bind(id).all();
     return json({ companies: rows.results.map(companyView), activeId: company?.id || null });
+  }
+  if (method === 'POST' && route === 'companies') {
+    const data = await bodyOf(request);
+    const name = typeof data?.name === 'string' ? data.name.trim() : '';
+    if (!name || name.length > 80 || !industries.includes(data.industry) ||
+        typeof data.id !== 'string' || !/^[0-9a-f-]{36}$/.test(data.id)) return problem('Informe o nome e o ramo da empresa.');
+    await db.prepare('INSERT INTO companies (id, owner_id, name, industry) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING')
+      .bind(data.id, id, name, data.industry).run();
+    const created = await db.prepare('SELECT * FROM companies WHERE id = ? AND owner_id = ?').bind(data.id, id).first();
+    return created ? json({ company: companyView(created) }, 201) : problem('Não foi possível criar a empresa.', 409);
   }
   if (method === 'POST' && route === 'active-company') {
     const data = await bodyOf(request);
