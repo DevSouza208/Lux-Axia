@@ -920,6 +920,18 @@ html[data-theme] body{background:var(--workspace-bg)}
 @media(max-width:650px) and (orientation:portrait) and (prefers-reduced-motion:reduce){
   #workspace.company-empty .company-top{transition:none}
 }
+
+@media(max-width:650px) and (orientation:portrait){
+  #workspace.company-empty .company-top{gap:13px;padding-inline:15px}
+  #workspace.company-empty .company-navigation:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 8px}
+  #workspace.company-empty .company-navigation [data-section="0"],#workspace.company-empty .company-navigation [data-section="cash"]{display:none}
+  #workspace.company-empty .company-top .company-navigation button{grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:center;align-content:center;gap:5px;min-height:69px;padding:4px 2px;border-color:transparent;background:none;font-size:.71rem}
+  #workspace.company-empty .company-top .company-navigation button svg{width:22px;height:22px;padding:9px;border-radius:12px;color:var(--workspace-text)}
+  #workspace.company-empty .company-top .company-navigation button[aria-current=page] svg{background:color-mix(in srgb,var(--workspace-logo) 15%,var(--field));border-color:var(--workspace-logo);color:var(--workspace-logo)}
+  #workspace.company-empty .company-top .company-navigation button:active svg{background:color-mix(in srgb,var(--workspace-logo) 15%,var(--field))}
+  #workspace.company-empty .company-session{border-top:0;padding:0}
+  #workspace.company-empty #company-picker summary{min-height:47px;padding-inline:9px;border:1px solid var(--line);background:var(--field)}
+}
 </style>
 </head>
 <body>
