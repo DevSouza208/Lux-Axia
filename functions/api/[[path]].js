@@ -131,7 +131,10 @@ function imageType(bytes) {
   return null;
 }
 
-async function uploadImage(request, env, userId, kind) {
+async function uploadImage(request, env, userId, kind, company = null) {
+  if (company && request.headers.get('X-Axia-Company') !== company.id) {
+    return problem('A empresa ativa mudou. Abra as configurações de novo.', 409);
+  }
   const reader = request.body?.getReader();
   if (!reader) return problem('Escolha uma imagem.');
   const chunks = [];
@@ -152,12 +155,16 @@ async function uploadImage(request, env, userId, kind) {
   if (!contentType) return problem('Use uma imagem JPG, PNG ou WebP.');
   const db = env.DB;
   const column = kind === 'logo' ? 'logo_key' : 'banner_key';
-  const old = await db.prepare('SELECT ' + column + ' AS image FROM company_drafts WHERE user_id = ?').bind(userId).first();
-  const key = 'companies/' + userId + '/' + kind + '/' + crypto.randomUUID();
+  const old = company ? { image: company[column] } :
+    await db.prepare('SELECT ' + column + ' AS image FROM company_drafts WHERE user_id = ?').bind(userId).first();
+  const key = 'companies/' + (company?.id || userId) + '/' + kind + '/' + crypto.randomUUID();
   await env.COMPANY_ASSETS.put(key, blob, { httpMetadata: { contentType } });
   let result;
   try {
-    result = await db.prepare(`
+    result = company
+      ? await db.prepare(`UPDATE companies SET ${column} = ? WHERE id = ? AND owner_id = ? AND ${column} IS ?`)
+        .bind(key, company.id, userId, old.image).run()
+      : await db.prepare(`
       INSERT INTO company_drafts (user_id, ${column})
       SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM companies WHERE id = ?)
       ON CONFLICT(user_id) DO UPDATE SET ${column} = excluded.${column}
@@ -168,10 +175,10 @@ async function uploadImage(request, env, userId, kind) {
   }
   if (!result.meta.changes) {
     await env.COMPANY_ASSETS.delete(key);
-    return problem('A primeira empresa já foi criada.', 409);
+    return problem(company ? 'A imagem mudou. Abra as configurações e tente novamente.' : 'A primeira empresa já foi criada.', 409);
   }
   if (old?.image) await env.COMPANY_ASSETS.delete(old.image).catch(() => {});
-  return json({ ok: true });
+  return json(company ? { company: companyView({ ...company, [column]: key }) } : { ok: true });
 }
 
 
@@ -693,7 +700,7 @@ async function handle({ request, env, params }) {
     return json({ signedIn: true, company: companyView(company), draft: companyView(draft) });
   }
   if (route === 'logo' || route === 'banner') {
-    if (method === 'POST') return company ? problem('A primeira empresa já foi criada.', 409) : uploadImage(request, env, id, route);
+    if (method === 'POST') return uploadImage(request, env, id, route, company);
     const artwork = company || await db.prepare('SELECT logo_key, banner_key FROM company_drafts WHERE user_id = ?').bind(id).first();
     const key = route === 'logo' ? artwork?.logo_key : artwork?.banner_key;
     const object = key && await env.COMPANY_ASSETS.get(key);
