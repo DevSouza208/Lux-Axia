@@ -945,7 +945,6 @@ html[data-theme] body{background:var(--workspace-bg)}
 @media(max-width:650px) and (orientation:portrait){
   #company-home .home-heading [data-home-section="cash"],
   #company-home .home-totals > div:has(#home-pending),
-  #company-home .home-panels > section[aria-labelledby="home-movements-title"],
   #company-home #home-best-sellers > li:nth-child(n+2){display:none}
   #company-home .home-totals > div:has(#home-balance){grid-column:1/-1}
   #company-home .home-heading{min-height:0;margin-bottom:9px}
@@ -957,11 +956,13 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 
 .home-receivables-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#home-next-receivable{display:none}
+#home-next-receivable,#home-next-movement{display:none}
 @media(max-width:650px) and (orientation:portrait){
-  #company-home #home-receivables>button:not(.current-receivable){display:none}
-  #company-home #home-receivables>button.current-receivable{display:flex}
-  #home-next-receivable:not([hidden]){display:inline-flex;align-items:center;min-height:28px;padding:0 2px;font-size:.75rem}
+  #company-home #home-receivables>button:not(.current-home-slide),
+  #company-home #home-movements>article:not(.current-home-slide){display:none}
+  #company-home #home-receivables>button.current-home-slide{display:flex}
+  #company-home #home-movements>article.current-home-slide{display:grid}
+  #home-next-receivable:not([hidden]),#home-next-movement:not([hidden]){display:inline-flex;align-items:center;min-height:28px;padding:0 2px;font-size:.75rem}
 }
 </style>
 </head>
@@ -1085,7 +1086,7 @@ html[data-theme] body{background:var(--workspace-bg)}
         <p class="notice" id="home-overview-status" role="status"></p>
         <div class="home-panels">
           <section class="recipe-summary" aria-labelledby="home-movements-title">
-            <h3 id="home-movements-title">Movimentações recentes</h3>
+            <div class="home-receivables-heading"><h3 id="home-movements-title">Movimentações recentes</h3><button type="button" class="text-button" id="home-next-movement" aria-controls="home-movements" hidden>Próximo →</button></div>
             <div id="home-movements"></div>
             <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
           </section>
@@ -4253,44 +4254,42 @@ get('back-pricing').addEventListener('click', () => {
 const homePanel = get('company-home');
 let homeCompany;
 let homeGeneration = 0;
-let receivableTimer;
-let receivableIndex = 0;
-const receivableList = get('home-receivables');
-const nextReceivable = get('home-next-receivable');
-const reduceReceivableMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduceHomeMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function stopReceivableCycle() {
-  clearInterval(receivableTimer);
+function createHomeCycle(listId, nextId, rowSelector) {
+  const list = get(listId);
+  const next = get(nextId);
+  const rows = () => list.querySelectorAll(':scope > ' + rowSelector);
+  let timer;
+  let index = 0;
+
+  function select(position) {
+    const items = rows();
+    if (!items.length) return;
+    index = (position + items.length) % items.length;
+    items.forEach((row, i) => row.classList.toggle('current-home-slide', i === index));
+  }
+  function sync() {
+    clearInterval(timer);
+    const canCycle = mobilePortrait.matches && !homePanel.hidden && rows().length > 1;
+    next.hidden = !canCycle;
+    if (!canCycle || reduceHomeMotion.matches || document.hidden) return;
+    timer = setInterval(() => {
+      if (homePanel.hidden) { clearInterval(timer); return; }
+      if (!get('workspace').classList.contains('menu-open') &&
+          !list.parentElement.contains(document.activeElement) &&
+          !document.querySelector('dialog[open]')) select(index + 1);
+    }, 5000);
+  }
+  next.addEventListener('click', () => select(index + 1));
+  mobilePortrait.addEventListener('change', sync);
+  reduceHomeMotion.addEventListener('change', sync);
+  document.addEventListener('visibilitychange', sync);
+  return () => { select(0); sync(); };
 }
 
-function selectReceivable(index) {
-  const rows = receivableList.querySelectorAll(':scope > button');
-  if (!rows.length) return;
-  receivableIndex = (index + rows.length) % rows.length;
-  rows.forEach((row, position) => row.classList.toggle('current-receivable', position === receivableIndex));
-}
-
-function syncReceivableCycle() {
-  stopReceivableCycle();
-  const canCycle = mobilePortrait.matches && !homePanel.hidden && receivableList.children.length > 1;
-  nextReceivable.hidden = !canCycle;
-  if (!canCycle || reduceReceivableMotion.matches || document.hidden) return;
-  receivableTimer = setInterval(() => {
-    if (homePanel.hidden) { stopReceivableCycle(); return; }
-    if (!get('workspace').classList.contains('menu-open') &&
-        !receivableList.parentElement.contains(document.activeElement) &&
-        !document.querySelector('dialog[open]')) selectReceivable(receivableIndex + 1);
-  }, 5000);
-}
-nextReceivable.addEventListener('click', () => selectReceivable(receivableIndex + 1));
-mobilePortrait.addEventListener('change', syncReceivableCycle);
-reduceReceivableMotion.addEventListener('change', syncReceivableCycle);
-document.addEventListener('visibilitychange', syncReceivableCycle);
-
-homePanel.addEventListener('click', event => {
-  const shortcut = event.target.closest('[data-home-section]');
-  if (shortcut) companyNavigation.querySelector('[data-section="' + shortcut.dataset.homeSection + '"]')?.click();
-});
+const resetReceivables = createHomeCycle('home-receivables', 'home-next-receivable', 'button');
+const resetMovements = createHomeCycle('home-movements', 'home-next-movement', 'article');
 
 function homeMoney(amount) {
   const cents = BigInt(amount);
@@ -4313,8 +4312,8 @@ async function showHomeOverview() {
   for (const key of keys) get('home-' + key).textContent = '—';
   movements.replaceChildren();
   receivables.replaceChildren();
-  stopReceivableCycle();
-  nextReceivable.hidden = true;
+  resetReceivables();
+  resetMovements();
   const bestSellers = get('home-best-sellers');
   const rankingEmpty = get('home-best-sellers-empty');
   bestSellers.replaceChildren();
@@ -4377,8 +4376,8 @@ async function showHomeOverview() {
       });
       return button;
     }) : [emptyCashMessage('Nenhum pagamento pendente.')]));
-    selectReceivable(0);
-    syncReceivableCycle();
+    resetReceivables();
+    resetMovements();
     status.textContent = '';
   } catch (error) {
     if (!homePanel.hidden && run === homeGeneration) status.textContent = error.message;
