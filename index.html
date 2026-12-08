@@ -950,6 +950,11 @@ html[data-theme] body{background:var(--workspace-bg)}
   #company-home .home-totals > div:has(#home-balance){grid-column:1/-1}
   #company-home .home-heading{min-height:0;margin-bottom:9px}
 }
+
+@media(max-width:650px) and (orientation:portrait){
+  #workspace.company-empty #company-home:not([hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - var(--mobile-bar-height) - env(safe-area-inset-bottom))}
+  #workspace #company-home .home-content{width:100%;box-sizing:border-box;margin:auto auto 0;padding-bottom:10px}
+}
 </style>
 </head>
 <body>
