@@ -833,7 +833,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 #axia-install-help p{font-size:.9rem;line-height:1.45}
 #axia-install-help button{display:block;margin-left:auto}
 
-#mobile-company-nav,#mobile-cash-review{display:none}
+#mobile-company-nav{display:none}
 @media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty{--mobile-bar-height:60px}
   #workspace.company-empty .company-main{padding:16px 12px calc(var(--mobile-bar-height) + 16px + env(safe-area-inset-bottom))}
@@ -880,10 +880,6 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace .cash-items .product-media{aspect-ratio:1}
   #workspace .cash-items .product-details{padding:6px 4px}
   #workspace .cash-stepper button{min-width:38px;min-height:38px}
-  #workspace .cash-cart{scroll-margin-block:12px calc(var(--mobile-bar-height) + 58px + env(safe-area-inset-bottom))}
-  #workspace #cash-panel:has(#mobile-cash-review:not([hidden])){padding-bottom:53px}
-  #workspace #mobile-cash-review:not([hidden]){position:fixed;z-index:2;inset:auto 8px calc(var(--mobile-bar-height) + 5px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;min-height:43px;gap:6px;padding:6px 12px;border:0;border-radius:10px;background:var(--company-button,#087f5b);color:var(--company-on-button,#fff);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;box-shadow:0 4px 18px #0005}
-  #workspace #mobile-cash-review strong{white-space:nowrap}
   #checkout-dialog,#customer-form-dialog,#customer-paid-dialog{max-height:calc(100dvh - 24px);overflow:auto}
   #checkout-methods button,.checkout-answers button{min-height:44px}
 }
@@ -1013,6 +1009,15 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-empty.menu-open #company-menu-backdrop{position:fixed;z-index:4;inset:0;display:block;background:#0009;border:0}
   #workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]{--card-min:74px;--card-max:132px}
   #workspace #cash-panel .cash-items.product-grid{--card-min:65px;--card-max:116px}
+}
+
+@media(max-width:1100px) and (orientation:portrait){
+  #workspace.company-empty #cash-panel:has(#cash-workspace:not([hidden])){padding-bottom:calc(max(138px,var(--cash-dock-height,138px)) + 10px)}
+  #workspace.company-empty #cash-cart{position:fixed;z-index:2;inset:auto 8px calc(var(--mobile-bar-height) + env(safe-area-inset-bottom) + 5px);width:auto;max-width:none;padding:9px 11px;box-shadow:0 -5px 18px #0005}
+  #workspace.company-empty #cash-lines{max-height:clamp(45px,24dvh,200px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #workspace.company-empty #cash-cart .cash-cart-heading{gap:5px}
+  #workspace.company-empty #cash-cart .cash-total{padding-top:6px;margin-top:6px}
+  #workspace.company-empty #cash-cart #cash-checkout{margin-top:6px}
 }
 </style>
 </head>
@@ -1372,7 +1377,6 @@ html[data-theme] body{background:var(--workspace-bg)}
         <h2 id="cash-title" tabindex="-1">Caixa</h2>
         <label for="cash-platform">Forma de venda<select id="cash-platform"></select></label>
       </div>
-      <button type="button" id="mobile-cash-review" aria-controls="cash-cart" hidden><span>Ver carrinho</span><strong id="mobile-cash-total"></strong></button>
       <p id="cash-status" class="notice" role="status"></p>
       <div id="cash-workspace" class="recipe-layout" hidden>
         <div class="recipe-fields cash-catalog">
@@ -3509,13 +3513,13 @@ comboForm.addEventListener('submit', async event => {
 const cashPanel = get('cash-panel');
 const cashPlatform = get('cash-platform');
 const cashLines = get('cash-lines');
-const mobileCashReview = get('mobile-cash-review');
-mobileCashReview.addEventListener('click', () => {
-  const cart = get('cash-cart-title');
-  cart.tabIndex = -1;
-  cart.focus({ preventScroll: true });
-  cart.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-});
+const cashCart = get('cash-cart');
+if ('ResizeObserver' in window) {
+  const cartSizeObserver = new ResizeObserver(() => {
+    cashPanel.style.setProperty('--cash-dock-height', cashCart.offsetHeight + 'px');
+  });
+  cartSizeObserver.observe(cashCart);
+}
 const cartsByCompany = new Map();
 let cashCatalog;
 let cashGeneration = 0;
@@ -3615,8 +3619,6 @@ function paintCashCart() {
   get('cash-total').textContent = formatSaleCents(cashTotal(entries, platform));
   get('cash-clear').disabled = !entries.length;
   get('cash-checkout').disabled = !entries.length;
-  mobileCashReview.hidden = !entries.length;
-  get('mobile-cash-total').textContent = get('cash-total').textContent;
 }
 async function showCash() {
   showCompanyPane('cash-panel');
@@ -3626,7 +3628,6 @@ async function showCash() {
   const status = get('cash-status');
   status.textContent = 'Carregando…';
   get('cash-workspace').hidden = true;
-  mobileCashReview.hidden = true;
   try {
     const result = await readWorkspaceData('sales-catalog', companyId);
     if (cashPanel.hidden || run !== cashGeneration || companyId !== activeCompany?.id || result.companyId !== companyId) return;
