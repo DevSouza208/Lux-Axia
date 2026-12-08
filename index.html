@@ -722,6 +722,10 @@ html[data-theme] body{background:var(--workspace-bg)}
   .home-ranking-thumb{width:34px;height:34px}
 }
 @media(max-width:720px){.home-panels{grid-template-columns:1fr}}
+
+#settings-artwork .company-fields{margin:0}
+#settings-artwork .company-preview{margin:6px 0 0;min-height:110px}
+#settings-artwork input[type=file]{padding:7px;min-height:38px;height:auto}
 </style>
 </head>
 <body>
@@ -861,6 +865,15 @@ html[data-theme] body{background:var(--workspace-bg)}
           <div class="field"><label for="settings-name">Nome da empresa</label><input id="settings-name" maxlength="80" required></div>
           <div class="field"><label for="settings-industry">Ramo</label><select id="settings-industry" required></select></div>
         </div>
+
+        <fieldset id="settings-artwork" class="palette-fields">
+          <legend>Identidade da empresa</legend>
+          <div class="company-fields">
+            <div class="field"><label for="settings-logo">Logo</label><input id="settings-logo" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="field"><label for="settings-banner">Banner</label><input id="settings-banner" type="file" accept="image/jpeg,image/png,image/webp"></div>
+          </div>
+          <div id="settings-artwork-preview" class="company-preview" aria-label="Prévia da logo e do banner"></div>
+        </fieldset>
 <fieldset class="palette-fields" id="settings-palette">
   <legend>Cores da empresa</legend>
   <div class="palette-options">
@@ -1276,6 +1289,7 @@ async function cropSquareImage(file) {
 
 for (const [fieldId, statusId] of [
   ['company-logo', 'draft-status'],
+  ['settings-logo', 'settings-status'],
   ['product-photo', 'product-form-status'],
   ['recipe-photo', 'recipe-form-status']
 ]) {
@@ -1621,14 +1635,14 @@ function paintCompany(container, details, welcome = false) {
   const image = (kind, className) => {
     const img = document.createElement('img');
     img.alt = '';
-    img.src = '/api/' + kind;
+    img.src = details[kind + 'Source'] || '/api/' + kind;
     img.className = className;
     return img;
   };
   const avatar = document.createElement('div');
   avatar.className = 'company-avatar';
   avatar.textContent = name.split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('pt-BR');
-  if (details.logo) {
+  if (details.logo || details.logoSource) {
     const logo = image('logo', 'company-logo-image');
     logo.addEventListener('load', () => avatar.replaceChildren(logo), { once: true });
   }
@@ -1646,7 +1660,7 @@ function paintCompany(container, details, welcome = false) {
     caption.append(label);
   }
   container.replaceChildren(avatar, caption);
-  if (details.banner) container.prepend(image('banner', 'company-banner-image'));
+  if (details.banner || details.bannerSource) container.prepend(image('banner', 'company-banner-image'));
 }
 function paintDraft() {
   paintCompany(get('draft-preview'), { ...companyDraft(), ...artwork });
@@ -1906,6 +1920,46 @@ async function showCompanyList() {
 get('switch-company').addEventListener('click', showCompanyList);
 get('picker-logout').addEventListener('click', logout);
 get('settings-industry').replaceChildren(...Array.from(industry.options, option => option.cloneNode(true)));
+
+const settingsArtwork = get('settings-artwork');
+const settingsImages = ['logo', 'banner'].map(kind => ({ kind, field: get('settings-' + kind) }));
+const settingsPreviewUrls = new Map();
+
+function updateSettingsArtwork() {
+  if (!activeCompany) return;
+  const details = { ...activeCompany, name: get('settings-name').value.trim(), industry: get('settings-industry').value };
+  for (const { kind } of settingsImages) {
+    const url = settingsPreviewUrls.get(kind);
+    if (url) details[kind + 'Source'] = url;
+  }
+  paintCompany(get('settings-artwork-preview'), details);
+}
+
+function clearSettingsImage(kind, field) {
+  const url = settingsPreviewUrls.get(kind);
+  if (url) URL.revokeObjectURL(url);
+  settingsPreviewUrls.delete(kind);
+  field.value = '';
+}
+
+for (const { kind, field } of settingsImages) {
+  field.addEventListener('change', () => {
+    const url = settingsPreviewUrls.get(kind);
+    if (url) URL.revokeObjectURL(url);
+    settingsPreviewUrls.delete(kind);
+    const file = field.files[0];
+    const status = get('settings-status');
+    status.textContent = '';
+    if (file && (file.size > 3 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      field.value = '';
+      status.textContent = 'Use uma imagem JPG, PNG ou WebP de até 3 MB.';
+    } else if (file) settingsPreviewUrls.set(kind, URL.createObjectURL(file));
+    updateSettingsArtwork();
+  });
+}
+get('settings-name').addEventListener('change', updateSettingsArtwork);
+get('settings-industry').addEventListener('change', updateSettingsArtwork);
+
 get('company-settings').addEventListener('click', () => {
   if (!activeCompany) return;
   closePicker();
@@ -1915,6 +1969,8 @@ get('company-settings').addEventListener('click', () => {
   get('settings-name').value = activeCompany.name;
   get('settings-industry').value = activeCompany.industry;
   setPaletteControls('settings', activeCompany.palette);
+  for (const { kind, field } of settingsImages) clearSettingsImage(kind, field);
+  updateSettingsArtwork();
   get('settings-status').textContent = '';
   get('settings-title').focus();
 });
@@ -1923,18 +1979,32 @@ get('company-settings-form').addEventListener('submit', async event => {
   const status = get('settings-status');
   const submit = event.currentTarget.querySelector('button[type=submit]');
   if (!activeCompany || submit.disabled) return;
-  submit.disabled = true;
-  status.textContent = '';
+  const companyId = activeCompany.id;
+  const uploads = settingsImages.map(image => ({ ...image, file: image.field.files[0] })).filter(image => image.file);
+  const data = { companyId, name: get('settings-name').value, industry: get('settings-industry').value, palette: readPalette('settings') };
+  submit.disabled = settingsArtwork.disabled = true;
+  status.textContent = 'Salvando…';
+  let imagesSaved = 0;
   try {
-    const result = await send('company-settings', {
-      companyId: activeCompany.id, name: get('settings-name').value, industry: get('settings-industry').value, palette: readPalette('settings')
-    });
-    if (activeCompany?.id === result.company.id) updateCompanyPicker(result.company);
-    status.textContent = 'Alterações salvas.';
+    for (const { kind, field, file } of uploads) {
+      const { company } = await api(kind, { method: 'POST', headers: { 'X-Axia-Company': companyId }, body: file });
+      imagesSaved++;
+      if (activeCompany?.id !== companyId) return;
+      updateCompanyPicker(company);
+      clearSettingsImage(kind, field);
+    }
+    const result = await send('company-settings', data);
+    if (activeCompany?.id === result.company.id) {
+      updateCompanyPicker(result.company);
+      updateSettingsArtwork();
+      status.textContent = 'Alterações salvas.';
+    }
   } catch (error) {
-    status.textContent = error.message;
+    if (activeCompany?.id !== companyId) return;
+    if (imagesSaved) updateSettingsArtwork();
+    status.textContent = imagesSaved ? 'Parte das alterações foi salva. ' + error.message : error.message;
   } finally {
-    submit.disabled = false;
+    submit.disabled = settingsArtwork.disabled = false;
   }
 });
 document.addEventListener('click', event => {
