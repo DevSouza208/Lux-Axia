@@ -798,6 +798,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 #settings-palette .settings-swatches{display:grid;gap:5px;align-content:center}
 #settings-palette .settings-swatches label{display:flex;align-items:center;gap:7px;font-size:.75rem;line-height:1.15;cursor:pointer}
 #settings-palette .settings-swatches input{display:block;width:34px;height:34px;min-height:0;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--field);cursor:pointer}
+#settings-palette .settings-swatches input[hidden]{display:none}
 #settings-palette .settings-swatches input::-webkit-color-swatch-wrapper{padding:0}
 #settings-palette .settings-swatches input::-webkit-color-swatch{border:0;border-radius:4px}
 #settings-palette .settings-swatches input::-moz-color-swatch{border:0;border-radius:4px}
@@ -809,6 +810,27 @@ html[data-theme] body{background:var(--workspace-bg)}
 .settings-theme-tile small{color:var(--preview-muted);font-size:.62rem}
 .settings-theme-accent{color:var(--preview-accent);font-weight:700}
 .settings-theme-amount{font-variant-numeric:tabular-nums}
+
+#settings-palette .settings-color-open{display:flex;align-items:center;gap:7px;min-width:0;padding:0;border:0;background:none;color:var(--ink);text-align:left;font:inherit;font-size:.75rem;line-height:1.15;cursor:pointer;border-radius:7px}
+.settings-color-chip{width:34px;height:34px;flex:none;border-radius:7px;border:1px solid var(--line);background:var(--swatch-color,var(--field))}
+#settings-color-dialog{width:min(380px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:14px;border:1px solid var(--workspace-edge);border-radius:13px;background:var(--workspace-surface);color:var(--workspace-text)}
+#settings-color-dialog::backdrop{background:#0008}
+#settings-color-dialog form{display:grid;gap:9px}
+#settings-color-title{font-size:1.1rem;margin:0}
+#settings-color-plane{position:relative;height:clamp(90px,25dvh,180px);border-radius:8px;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--picker-hue);touch-action:none;cursor:crosshair}
+#settings-color-plane span{position:absolute;left:var(--picker-s);top:var(--picker-v);width:12px;height:12px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #0009;transform:translate(-50%,-50%);pointer-events:none}
+.settings-hue-label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;font-size:.78rem}
+#settings-color-hue{appearance:none;width:100%;min-height:0;height:11px;padding:0;border:0;border-radius:20px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);cursor:pointer}
+#settings-color-hue::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border:2px solid white;border-radius:50%;background:var(--picker-hue);box-shadow:0 0 0 1px #0009}
+#settings-color-hue::-moz-range-thumb{width:12px;height:12px;border:2px solid white;border-radius:50%;background:var(--picker-hue)}
+.settings-color-values{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:7px;align-items:end}
+.settings-color-values label{display:grid;gap:3px;font-size:.7rem}
+#settings-color-hex{min-width:0;width:100%;height:35px;min-height:35px;padding:0 7px;font-size:.84rem;text-transform:uppercase;background:var(--workspace-field);color:var(--workspace-text);border-color:var(--workspace-edge);border-radius:7px}
+#settings-color-suggestion,.settings-color-actions button{min-height:35px;padding:5px 8px;border:1px solid var(--workspace-edge);border-radius:7px;background:var(--workspace-field);color:var(--workspace-text);font:inherit;font-size:.76rem;cursor:pointer}
+#settings-color-suggestion{display:flex;align-items:center;gap:6px;text-align:left}
+#settings-color-suggestion i{width:16px;height:16px;flex:none;border:1px solid var(--workspace-edge);border-radius:4px;background:var(--suggested-color)}
+.settings-color-actions{display:flex;justify-content:flex-end;gap:6px}
+.settings-color-actions button[value=apply]{background:var(--picker-button,#087f5b);color:var(--picker-on,#fff)}
 </style>
 </head>
 <body>
@@ -978,9 +1000,9 @@ html[data-theme] body{background:var(--workspace-bg)}
   <legend>Cores da empresa</legend>
   <div class="settings-palette-layout">
     <div class="settings-swatches">
-      <label><input type="color" name="primary" value="#087f5b"><span>Principal<small data-palette-value="primary">#087F5B</small></span></label>
-      <label><input type="color" name="dark" value="#191b1d"><span>Escura<small data-palette-value="dark">#191B1D</small></span></label>
-      <label><input type="color" name="light" value="#f3f3f1"><span>Clara<small data-palette-value="light">#F3F3F1</small></span></label>
+      <input type="color" name="primary" value="#087f5b" hidden><button type="button" class="settings-color-open" data-color-key="primary"><i class="settings-color-chip" aria-hidden="true"></i><span><strong data-color-label>Principal</strong><small data-palette-value="primary">#087F5B</small></span></button>
+      <input type="color" name="dark" value="#191b1d" hidden><button type="button" class="settings-color-open" data-color-key="dark"><i class="settings-color-chip" aria-hidden="true"></i><span><strong data-color-label>Escura</strong><small data-palette-value="dark">#191B1D</small></span></button>
+      <input type="color" name="light" value="#f3f3f1" hidden><button type="button" class="settings-color-open" data-color-key="light"><i class="settings-color-chip" aria-hidden="true"></i><span><strong data-color-label>Clara</strong><small data-palette-value="light">#F3F3F1</small></span></button>
     </div>
     <div class="settings-theme-grid" aria-label="Prévia das cores">
       <div class="palette-preview settings-theme-sample" data-mode="dark">
@@ -1291,6 +1313,22 @@ html[data-theme] body{background:var(--workspace-bg)}
     <p id="customer-paid-detail"></p>
     <p id="customer-paid-status" class="notice" role="status"></p>
     <div class="image-crop-actions"><button type="button" id="customer-paid-cancel">Cancelar</button><button type="submit" class="submit">Sim, confirmar</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings-color-dialog" aria-labelledby="settings-color-title">
+  <form method="dialog">
+    <h2 id="settings-color-title">Cor da empresa</h2>
+    <div id="settings-color-plane" tabindex="0" role="slider" aria-label="Saturação e brilho" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
+    <label class="settings-hue-label">Matiz <input id="settings-color-hue" type="range" min="0" max="359" value="0"></label>
+    <div class="settings-color-values">
+      <label>HEX <input id="settings-color-hex" required pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false"></label>
+      <button id="settings-color-suggestion" type="button"><i aria-hidden="true"></i><span></span></button>
+    </div>
+    <div class="settings-color-actions">
+      <button type="submit" value="cancel" formnovalidate>Cancelar</button>
+      <button type="submit" value="apply">Usar cor</button>
+    </div>
   </form>
 </dialog>
 <dialog id="image-crop" aria-labelledby="image-crop-title">
@@ -1715,7 +1753,9 @@ function previewPalette(prefix) {
   const palette = readPalette(prefix);
   const controls = get(prefix + '-palette');
   for (const value of controls.querySelectorAll('[data-palette-value]')) {
-    value.textContent = palette[value.dataset.paletteValue].toUpperCase();
+    const hex = palette[value.dataset.paletteValue];
+    value.textContent = hex.toUpperCase();
+    value.closest('button')?.style.setProperty('--swatch-color', hex);
   }
   for (const preview of controls.querySelectorAll('.palette-preview')) {
     for (const [key, color] of Object.entries(paletteTheme(palette, preview.dataset.mode))) {
@@ -2054,6 +2094,147 @@ get('settings-industry').replaceChildren(...Array.from(industry.options, option 
 const settingsArtwork = get('settings-artwork');
 const settingsImages = ['logo', 'banner'].map(kind => ({ kind, field: get('settings-' + kind) }));
 const settingsPreviewUrls = new Map();
+
+const settingsColorDialog = get('settings-color-dialog');
+const colorPlane = get('settings-color-plane');
+const colorHue = get('settings-color-hue');
+const colorHex = get('settings-color-hex');
+const colorSuggestion = get('settings-color-suggestion');
+let colorTarget;
+let colorHsv;
+let suggestionRun = 0;
+let logoPaletteRead;
+
+function rgbToHsv(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const sector = !delta ? 0 : max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return { h: (sector * 60 + 360) % 360, s: max ? delta / max : 0, v: max / 255 };
+}
+function hsvHex({ h, s, v }) {
+  const component = n => {
+    const k = (n + h / 60) % 6;
+    return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return '#' + component(5) + component(3) + component(1);
+}
+function readColorHex(hex) {
+  return rgbToHsv(...hex.slice(1).match(/../g).map(part => parseInt(part, 16)));
+}
+function renderColorPicker(updateHex = true) {
+  settingsColorDialog.style.setProperty('--picker-hue', 'hsl(' + colorHsv.h + ' 100% 50%)');
+  colorPlane.style.setProperty('--picker-s', colorHsv.s * 100 + '%');
+  colorPlane.style.setProperty('--picker-v', (1 - colorHsv.v) * 100 + '%');
+  colorPlane.setAttribute('aria-valuenow', String(Math.round(colorHsv.v * 100)));
+  colorPlane.setAttribute('aria-valuetext', 'Brilho ' + Math.round(colorHsv.v * 100) + '%, saturação ' + Math.round(colorHsv.s * 100) + '%');
+  colorHue.value = String(Math.min(359, Math.round(colorHsv.h)));
+  if (updateHex) colorHex.value = hsvHex(colorHsv).toUpperCase();
+}
+async function logoAccent(source) {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  const scale = 48 / Math.max(image.naturalWidth, image.naturalHeight);
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const buckets = Array.from({ length: 24 }, () => ({ weight: 0, sums: [0, 0, 0] }));
+  let neutral = null;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const rgb = [data[i], data[i + 1], data[i + 2]];
+    const hsv = rgbToHsv(...rgb);
+    if (!neutral || Math.abs(hsv.v - .55) < Math.abs(neutral.v - .55)) neutral = hsv;
+    if (hsv.s < .16 || hsv.v < .18) continue;
+    const group = buckets[Math.round(hsv.h / 15) % 24];
+    const weight = hsv.s * Math.sqrt(hsv.v) * data[i + 3] / 255;
+    group.weight += weight;
+    rgb.forEach((value, channel) => { group.sums[channel] += value * weight; });
+  }
+  const best = buckets.reduce((a, b) => a.weight >= b.weight ? a : b);
+  return best.weight ? '#' + best.sums.map(value => Math.round(value / best.weight).toString(16).padStart(2, '0')).join('')
+    : neutral ? hsvHex(neutral) : null;
+}
+function setColorSuggestion(hex, fromLogo) {
+  colorSuggestion.dataset.color = hex;
+  colorSuggestion.style.setProperty('--suggested-color', hex);
+  colorSuggestion.querySelector('span').textContent = fromLogo ? 'Sugestão da logo' : 'Sugestão padrão';
+}
+async function loadColorSuggestion(key) {
+  const run = ++suggestionRun;
+  setColorSuggestion(defaultCompanyPalette[key], false);
+  const staged = settingsPreviewUrls.get('logo');
+  const company = activeCompany;
+  const source = staged || (company?.logo ? '/api/logo?companyId=' + encodeURIComponent(company.id) : '');
+  if (!source) return;
+  const identity = staged || company;
+  if (logoPaletteRead?.identity !== identity) {
+    logoPaletteRead = { identity, result: logoAccent(source).catch(() => null) };
+  }
+  const accent = await logoPaletteRead.result;
+  if (run !== suggestionRun || !accent || !settingsColorDialog.open) return;
+  const color = key === 'primary' ? accent : mixPaletteColor(accent, key === 'dark' ? '#000000' : '#ffffff', .85);
+  setColorSuggestion(color, true);
+}
+get('settings-palette').addEventListener('click', event => {
+  const trigger = event.target.closest('[data-color-key]');
+  if (!trigger) return;
+  const key = trigger.dataset.colorKey;
+  colorTarget = get('settings-palette').querySelector('input[name="' + key + '"]');
+  colorHsv = readColorHex(colorTarget.value);
+  get('settings-color-title').textContent = trigger.querySelector('[data-color-label]').textContent;
+  const primary = activeCompany?.palette?.primary || defaultCompanyPalette.primary;
+  settingsColorDialog.style.setProperty('--picker-button', primary);
+  settingsColorDialog.style.setProperty('--picker-on', paletteText(primary));
+  settingsColorDialog.returnValue = '';
+  renderColorPicker();
+  settingsColorDialog.showModal();
+  loadColorSuggestion(key);
+});
+function updateColorPlane(event) {
+  const rect = colorPlane.getBoundingClientRect();
+  colorHsv.s = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  colorHsv.v = Math.max(0, Math.min(1, 1 - (event.clientY - rect.top) / rect.height));
+  renderColorPicker();
+}
+colorPlane.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  colorPlane.setPointerCapture(event.pointerId);
+  updateColorPlane(event);
+});
+colorPlane.addEventListener('pointermove', event => {
+  if (colorPlane.hasPointerCapture(event.pointerId)) updateColorPlane(event);
+});
+colorPlane.addEventListener('keydown', event => {
+  const axes = { ArrowLeft: ['s', -1], ArrowRight: ['s', 1], ArrowDown: ['v', -1], ArrowUp: ['v', 1] };
+  if (!Object.hasOwn(axes, event.key)) return;
+  event.preventDefault();
+  const [key, direction] = axes[event.key];
+  colorHsv[key] = Math.max(0, Math.min(1, colorHsv[key] + direction * .025));
+  renderColorPicker();
+});
+colorHue.addEventListener('input', () => { colorHsv.h = colorHue.valueAsNumber; renderColorPicker(); });
+colorHex.addEventListener('input', () => {
+  if (!/^#[0-9a-f]{6}$/i.test(colorHex.value)) return;
+  colorHsv = readColorHex(colorHex.value);
+  renderColorPicker(false);
+});
+colorSuggestion.addEventListener('click', () => {
+  colorHsv = readColorHex(colorSuggestion.dataset.color);
+  renderColorPicker();
+});
+settingsColorDialog.addEventListener('close', () => {
+  suggestionRun++;
+  if (settingsColorDialog.returnValue === 'apply' && /^#[0-9a-f]{6}$/i.test(colorHex.value)) {
+    colorTarget.value = colorHex.value;
+    colorTarget.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
+
 
 function updateSettingsArtwork() {
   if (!activeCompany) return;
