@@ -1019,6 +1019,24 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-empty #cash-cart .cash-total{padding-top:6px;margin-top:6px}
   #workspace.company-empty #cash-cart #cash-checkout{margin-top:6px}
 }
+
+.recipe-line .recipe-picker-field{position:relative}
+.recipe-line .recipe-picker-field>select[hidden]{display:none}
+.recipe-picker-trigger{min-width:0;width:100%;height:47px;border:1px solid var(--line);border-radius:9px;padding:0 8px;background:var(--field);color:var(--ink);font:inherit;text-align:left}
+button.recipe-picker-trigger{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer}
+button.recipe-picker-trigger::after{content:"";width:6px;height:6px;margin-inline-end:3px;border:solid var(--muted);border-width:0 1px 1px 0;transform:rotate(45deg)}
+button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
+.recipe-picker-options{position:absolute;z-index:7;inset:calc(100% + 3px) 0 auto;max-height:min(210px,35dvh);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;padding:4px;background:var(--workspace-surface);color:var(--ink);box-shadow:0 8px 22px #0006}
+.recipe-picker-options[hidden]{display:none}
+.recipe-picker-above .recipe-picker-options{inset:auto 0 calc(100% - 17px)}
+.recipe-picker-option,.recipe-picker-empty{padding:8px;border-radius:6px;font-size:.88rem;overflow-wrap:anywhere}
+.recipe-picker-option{cursor:pointer}
+.recipe-picker-option[aria-selected=true]{color:var(--workspace-logo);font-weight:700}
+.recipe-picker-option:hover,.recipe-picker-active{background:var(--field)}
+.recipe-picker-empty{color:var(--muted)}
+@media(max-width:1100px) and (orientation:portrait){
+  .recipe-picker-option{min-height:40px;display:flex;align-items:center}
+}
 </style>
 </head>
 <body>
@@ -2974,6 +2992,145 @@ function readRecipeLine(row) {
     unit: row.querySelector('[data-line="unit"]').value
   };
 }
+
+let activeRecipePicker;
+
+function recipePicker(row, label, fieldId, select, searchable = false) {
+  const trigger = document.createElement(searchable ? 'input' : 'button');
+  if (searchable) {
+    trigger.type = 'text';
+    trigger.placeholder = 'Digite o nome do insumo';
+    trigger.autocomplete = 'off';
+    trigger.setAttribute('aria-autocomplete', 'list');
+  } else trigger.type = 'button';
+  trigger.className = 'recipe-picker-trigger';
+  trigger.setAttribute('role', 'combobox');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  lineField(row, label, trigger, fieldId);
+  const field = trigger.parentElement;
+  field.classList.add('recipe-picker-field');
+  field.firstElementChild.id = fieldId + '-label';
+  trigger.setAttribute('aria-labelledby', fieldId + '-label');
+  select.hidden = true;
+  select.required = false;
+  const menu = document.createElement('div');
+  menu.className = 'recipe-picker-options';
+  menu.id = fieldId + '-options';
+  menu.hidden = true;
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-labelledby', fieldId + '-label');
+  trigger.setAttribute('aria-controls', menu.id);
+  field.append(select, menu);
+  let matches = [];
+  let active = -1;
+  let filtering = false;
+
+  function close() {
+    if (activeRecipePicker?.field === field) activeRecipePicker = null;
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.removeAttribute('aria-activedescendant');
+  }
+  function refresh() {
+    const label = select.selectedOptions[0]?.textContent || '';
+    if (searchable) trigger.value = select.value ? label : '';
+    else {
+      trigger.textContent = label || 'Selecione';
+      trigger.disabled = ![...select.options].some(option => option.value);
+      trigger.setAttribute('aria-label', 'Unidade: ' + trigger.textContent);
+      trigger.removeAttribute('aria-labelledby');
+    }
+    filtering = false;
+    close();
+  }
+  function choose(option) {
+    select.value = option.value;
+    refresh();
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function highlight(index, scroll = false) {
+    active = index;
+    [...menu.children].forEach((option, i) => option.classList.toggle('recipe-picker-active', i === index));
+    const node = menu.children[index];
+    if (node?.id) {
+      trigger.setAttribute('aria-activedescendant', node.id);
+      if (scroll) node.scrollIntoView({ block: 'nearest' });
+    } else trigger.removeAttribute('aria-activedescendant');
+  }
+  function open() {
+    if (trigger.disabled) return;
+    if (activeRecipePicker?.field !== field) activeRecipePicker?.close();
+    activeRecipePicker = { field, close };
+    const query = searchable && filtering ? cashSearchKey(trigger.value) : '';
+    matches = [...select.options].filter(option => option.value &&
+      (!query || cashSearchKey(option.textContent).includes(query)));
+    menu.replaceChildren(...matches.map((option, index) => {
+      const item = document.createElement('div');
+      item.id = menu.id + '-' + index;
+      item.className = 'recipe-picker-option';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.value === select.value));
+      item.textContent = option.textContent;
+      item.addEventListener('pointerdown', event => { if (event.pointerType === 'mouse') event.preventDefault(); });
+      item.addEventListener('click', () => { choose(option); trigger.focus(); });
+      return item;
+    }));
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'recipe-picker-empty';
+      empty.textContent = 'Nenhum insumo encontrado.';
+      menu.append(empty);
+    }
+    const bounds = trigger.getBoundingClientRect();
+    field.classList.toggle('recipe-picker-above', innerHeight - bounds.bottom < 195 && bounds.top > innerHeight - bounds.bottom);
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    highlight(matches.findIndex(option => option.value === select.value));
+  }
+  trigger.addEventListener('click', () => {
+    if (searchable || menu.hidden) open();
+    else close();
+  });
+  if (searchable) trigger.addEventListener('input', () => {
+    if (select.value) {
+      select.value = '';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    filtering = true;
+    open();
+  });
+  field.addEventListener('focusout', event => {
+    if (event.relatedTarget && !field.contains(event.relatedTarget)) close();
+  });
+  menu.addEventListener('click', event => event.stopPropagation());
+  trigger.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (menu.hidden) open();
+      if (matches.length) {
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        highlight(active < 0 ? (delta > 0 ? 0 : matches.length - 1) :
+          (active + delta + matches.length) % matches.length, true);
+      }
+    } else if (event.key === 'Enter' && !menu.hidden) {
+      event.preventDefault();
+      const match = matches[active] || matches[0];
+      if (match) choose(match);
+    } else if (event.key === 'Tab') close();
+  });
+  refresh();
+  return { trigger, refresh };
+}
+
+document.addEventListener('pointerdown', event => {
+  if (activeRecipePicker && !activeRecipePicker.field.contains(event.target)) activeRecipePicker.close();
+});
+
 function drawRecipeLine(line = {}) {
   const row = document.createElement('div');
   row.className = 'recipe-line';
@@ -2984,7 +3141,7 @@ function drawRecipeLine(line = {}) {
   ingredient.append(new Option('Escolha um insumo', ''));
   for (const item of recipeData.catalog) ingredient.append(new Option(item.name, item.id));
   ingredient.value = line.ingredientId || '';
-  lineField(row, 'Insumo', ingredient, uid);
+  const ingredientPicker = recipePicker(row, 'Insumo', uid, ingredient, true);
   const quantity = document.createElement('input');
   quantity.dataset.line = 'quantity';
   quantity.inputMode = 'decimal';
@@ -3006,8 +3163,11 @@ function drawRecipeLine(line = {}) {
     unit.value = preferred ? (options.some(([value]) => value === preferred) ? preferred : '') : item?.unit || '';
   }
   updateUnit(line.unit);
-  ingredient.addEventListener('change', () => updateUnit());
-  lineField(row, 'Unidade', unit, uid + '-unit');
+  const unitPicker = recipePicker(row, 'Unidade', uid + '-unit', unit);
+  ingredient.addEventListener('change', () => {
+    updateUnit();
+    unitPicker.refresh();
+  });
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'text-button remove-ingredient';
@@ -3022,7 +3182,7 @@ function drawRecipeLine(line = {}) {
   cost.className = 'recipe-line-cost';
   row.append(remove, cost);
   recipeLines.append(row);
-  return ingredient;
+  return ingredientPicker.trigger;
 }
 function readRecipe() {
   return {
