@@ -694,6 +694,24 @@ html[data-theme] body{background:var(--workspace-bg)}
 @media(max-height:550px){
   #home-receivables button:nth-child(n+2),#home-best-sellers li:nth-child(n+3){display:none}
 }
+
+.home-panels{align-items:stretch}
+.home-side{grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto}
+.home-panels .recipe-summary{display:flex;flex-direction:column;min-width:0}
+.home-panels .recipe-summary>.text-button{align-self:flex-start;margin-top:auto;padding-top:7px}
+.home-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--workspace-surface)}
+.home-shortcuts button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:40px;min-width:0;padding:4px;border:1px solid transparent;border-radius:7px;background:none;color:var(--ink);font:inherit;font-size:.72rem;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.home-shortcuts button:hover{border-color:var(--line);background:var(--field)}
+.home-shortcuts svg{width:16px;height:16px;color:var(--workspace-logo)}
+@media(min-width:721px) and (min-height:570px){
+  #company-home:not([hidden]){display:flex;flex-direction:column;min-height:100dvh}
+  #home-banner{flex:none}
+  .home-content{width:100%;flex:1;display:flex;flex-direction:column;margin:0 auto}
+  .home-panels{flex:1}
+}
+@media(max-width:720px){
+  .home-side{grid-template-rows:auto auto auto}
+}
 </style>
 </head>
 <body>
@@ -819,6 +837,11 @@ html[data-theme] body{background:var(--workspace-bg)}
               <ol id="home-best-sellers"></ol>
               <p id="home-best-sellers-empty" hidden>Nenhuma venda de produto no período.</p>
             </section>
+            <nav class="home-shortcuts" aria-label="Atalhos da loja">
+              <button type="button" data-home-section="2">Insumos</button>
+              <button type="button" data-home-section="recipes">Produtos</button>
+              <button type="button" data-home-section="3">Precificação</button>
+            </nav>
           </div>
         </div>
       </div>
@@ -3633,6 +3656,10 @@ get('back-pricing').addEventListener('click', () => {
 
 
 const homePanel = get('company-home');
+for (const shortcut of homePanel.querySelectorAll('.home-shortcuts button')) {
+  const icon = companyNavigation.querySelector('[data-section="' + shortcut.dataset.homeSection + '"] svg');
+  if (icon) shortcut.prepend(icon.cloneNode(true));
+}
 let homeCompany;
 let homeGeneration = 0;
 
