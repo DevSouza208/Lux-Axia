@@ -778,6 +778,21 @@ html[data-theme] body{background:var(--workspace-bg)}
 @media(max-width:760px){.settings-layout{grid-template-columns:1fr}}
 
 .company-avatar:has(> img),.picker-avatar:has(> img),.home-ranking-thumb:has(> img){border:0;background:transparent}
+
+#company-list-panel{width:min(100%,1040px);align-self:start}
+.company-list-heading{margin-bottom:13px}
+.company-list-heading .text-button{padding:0 0 7px;color:var(--muted)}
+#company-list-title{margin:0;font-size:clamp(1.55rem,3.3vw,2.15rem);line-height:1.15}
+#company-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:12px}
+.company-list-card{min-width:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--workspace-surface)}
+.company-list-card[data-active=true]{border-color:color-mix(in srgb,var(--workspace-logo) 48%,var(--line))}
+.company-list-card .company-preview{min-height:125px;margin:0;padding:12px;border:0;border-radius:0}
+.company-list-card .company-preview::before{background:linear-gradient(to top,#000d,transparent 82%)}
+.company-list-card .company-avatar{width:46px;height:46px}
+.company-list-footer{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:4px 10px;gap:6px;font-size:.78rem}
+.company-list-footer>span{color:var(--workspace-logo);font-weight:700}
+#company-list .company-list-footer button{display:inline-flex;width:auto;min-height:32px;margin-left:auto;padding:4px 6px;border:0;font-size:.8rem}
+#company-list-status:empty{display:none}
 </style>
 </head>
 <body>
@@ -906,7 +921,10 @@ html[data-theme] body{background:var(--workspace-bg)}
       </div>
     </section>
     <section id="company-list-panel" class="company-tool" aria-labelledby="company-list-title" hidden>
-      <h2 id="company-list-title" tabindex="-1">Minhas empresas</h2>
+      <div class="company-list-heading">
+        <button id="company-list-back" class="text-button" type="button">← Voltar ao início</button>
+        <h2 id="company-list-title" tabindex="-1">Minhas empresas</h2>
+      </div>
       <div id="company-list" class="company-list"></div>
       <p id="company-list-status" class="notice" role="status"></p>
     </section>
@@ -1946,26 +1964,41 @@ async function showCompanyList() {
   get('company-list-title').focus();
   const list = get('company-list');
   const status = get('company-list-status');
+  const epoch = workspaceEpoch;
   list.replaceChildren();
   status.textContent = 'Carregando…';
   try {
     const { companies, activeId } = await api('companies');
+    if (epoch !== workspaceEpoch || get('company-list-panel').hidden) return;
     status.textContent = '';
-    for (const company of companies) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.textContent = company.name;
-      if (company.id === activeId) {
+    for (const company of [...companies].sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId))) {
+      const card = document.createElement('article');
+      card.className = 'company-list-card';
+      const current = company.id === activeId;
+      card.dataset.active = String(current);
+      const cover = document.createElement('div');
+      cover.className = 'company-preview';
+      const assetQuery = '?companyId=' + encodeURIComponent(company.id);
+      paintCompany(cover, { ...company, logoSource: company.logo ? '/api/logo' + assetQuery : undefined,
+        bannerSource: company.banner ? '/api/banner' + assetQuery : undefined });
+      const footer = document.createElement('div');
+      footer.className = 'company-list-footer';
+      if (current) {
         const badge = document.createElement('span');
         badge.textContent = 'Ativa';
-        item.append(badge);
+        footer.append(badge);
       }
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'text-button';
+      item.textContent = current ? 'Abrir empresa →' : 'Selecionar →';
+      item.setAttribute('aria-label', (current ? 'Abrir ' : 'Selecionar ') + company.name);
       item.addEventListener('click', async () => {
         if (activeCompany?.id === company.id) {
           showCompanySection(companyNavigation.firstElementChild);
           return;
         }
-        for (const control of list.children) control.disabled = true;
+        for (const control of list.querySelectorAll('button')) control.disabled = true;
         try {
           const result = await send('active-company', { companyId: company.id });
           updateCompanyPicker(result.company);
@@ -1973,15 +2006,19 @@ async function showCompanyList() {
         } catch (error) {
           status.textContent = error.message;
         } finally {
-          for (const control of list.children) control.disabled = false;
+          for (const control of list.querySelectorAll('button')) control.disabled = false;
         }
       });
-      list.append(item);
+      footer.append(item);
+      card.append(cover, footer);
+      list.append(card);
     }
+    if (!companies.length) status.textContent = 'Nenhuma empresa cadastrada.';
   } catch (error) {
-    status.textContent = error.message;
+    if (epoch === workspaceEpoch && !get('company-list-panel').hidden) status.textContent = error.message;
   }
 }
+get('company-list-back').addEventListener('click', () => showCompanySection(companyNavigation.firstElementChild));
 get('switch-company').addEventListener('click', showCompanyList);
 get('picker-logout').addEventListener('click', logout);
 get('settings-industry').replaceChildren(...Array.from(industry.options, option => option.cloneNode(true)));
