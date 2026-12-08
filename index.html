@@ -933,11 +933,11 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-empty #company-picker summary{min-height:47px;padding-inline:9px;border:1px solid var(--line);background:var(--field)}
 }
 
-.mobile-sheet-title,.mobile-menu-action{display:none}
+.mobile-sheet-title,#company-navigation > button.mobile-menu-action{display:none}
 @media(max-width:650px) and (orientation:portrait){
   #workspace.company-empty .company-top .wordmark,#workspace.company-empty .company-sidebar-footer{display:none}
   #workspace.company-empty .mobile-sheet-title{display:block;color:var(--ink);font-size:1rem}
-  #workspace.company-empty .company-top .company-navigation button.mobile-menu-action:not([hidden]){display:grid}
+  #workspace.company-empty .company-top #company-navigation button.mobile-menu-action:not([hidden]){display:grid}
   #workspace.company-empty .company-top .company-navigation button.mobile-menu-action[hidden]{display:none}
   #workspace.company-empty .company-top .company-navigation button[data-menu-action="picker-logout"] svg{color:#ef8e94}
 }
