@@ -793,6 +793,19 @@ html[data-theme] body{background:var(--workspace-bg)}
 .company-list-footer>span{color:var(--workspace-logo);font-weight:700}
 #company-list .company-list-footer button{display:inline-flex;width:auto;min-height:32px;margin-left:auto;padding:4px 6px;border:0;font-size:.8rem}
 #company-list-status:empty{display:none}
+
+#settings-palette .settings-palette-layout{display:grid;grid-template-columns:minmax(100px,.85fr) minmax(0,1.2fr);gap:12px;align-items:stretch}
+#settings-palette .settings-swatches{display:grid;gap:5px;align-content:center}
+#settings-palette .settings-swatches label{display:flex;align-items:center;gap:7px;font-size:.75rem;line-height:1.15;cursor:pointer}
+#settings-palette .settings-swatches input{display:block;width:34px;height:34px;min-height:0;padding:2px;border:1px solid var(--line);border-radius:7px;background:var(--field);cursor:pointer}
+#settings-palette .settings-swatches input::-webkit-color-swatch-wrapper{padding:0}
+#settings-palette .settings-swatches input::-webkit-color-swatch{border:0;border-radius:4px}
+#settings-palette .settings-swatches input::-moz-color-swatch{border:0;border-radius:4px}
+#settings-palette .settings-swatches small{display:block;margin-top:3px;color:var(--muted);font-size:.64rem;font-variant-numeric:tabular-nums}
+.settings-theme-grid{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
+#settings-palette .settings-theme-sample{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-height:0;background:none;border:0;border-radius:0}
+.settings-theme-sample span{display:flex;align-items:flex-end;min-width:0;min-height:43px;padding:5px;border:1px solid var(--preview-edge);border-radius:7px;background:var(--preview-bg);color:var(--preview-text);font-size:.68rem;line-height:1.15}
+.settings-theme-sample span+span{background:var(--preview-surface)}
 </style>
 </head>
 <body>
@@ -960,14 +973,16 @@ html[data-theme] body{background:var(--workspace-bg)}
             </fieldset>
             <fieldset class="palette-fields settings-card" id="settings-palette">
   <legend>Cores da empresa</legend>
-  <div class="palette-options">
-    <label>Principal <input type="color" name="primary" value="#087f5b"></label>
-    <label>Escura <input type="color" name="dark" value="#191b1d"></label>
-    <label>Clara <input type="color" name="light" value="#f3f3f1"></label>
-  </div>
-  <div class="palette-previews">
-    <div class="palette-preview" data-mode="dark" aria-label="Prévia do tema escuro"><div class="palette-sidebar"><span>Escuro</span><strong>Início</strong></div><div class="palette-card"><strong>Produto</strong><span>Salvar</span></div></div>
-    <div class="palette-preview" data-mode="light" aria-label="Prévia do tema claro"><div class="palette-sidebar"><span>Claro</span><strong>Início</strong></div><div class="palette-card"><strong>Produto</strong><span>Salvar</span></div></div>
+  <div class="settings-palette-layout">
+    <div class="settings-swatches">
+      <label><input type="color" name="primary" value="#087f5b"><span>Principal<small data-palette-value="primary">#087F5B</small></span></label>
+      <label><input type="color" name="dark" value="#191b1d"><span>Escura<small data-palette-value="dark">#191B1D</small></span></label>
+      <label><input type="color" name="light" value="#f3f3f1"><span>Clara<small data-palette-value="light">#F3F3F1</small></span></label>
+    </div>
+    <div class="settings-theme-grid" aria-label="Prévia das cores">
+      <div class="palette-preview settings-theme-sample" data-mode="dark"><span>Fundo escuro</span><span>Card escuro</span></div>
+      <div class="palette-preview settings-theme-sample" data-mode="light"><span>Fundo claro</span><span>Card claro</span></div>
+    </div>
   </div>
 </fieldset>
           </div>
@@ -1689,7 +1704,11 @@ function setPaletteControls(prefix, palette) {
 
 function previewPalette(prefix) {
   const palette = readPalette(prefix);
-  for (const preview of get(prefix + '-palette').querySelectorAll('.palette-preview')) {
+  const controls = get(prefix + '-palette');
+  for (const value of controls.querySelectorAll('[data-palette-value]')) {
+    value.textContent = palette[value.dataset.paletteValue].toUpperCase();
+  }
+  for (const preview of controls.querySelectorAll('.palette-preview')) {
     for (const [key, color] of Object.entries(paletteTheme(palette, preview.dataset.mode))) {
       preview.style.setProperty('--preview-' + key, color);
     }
