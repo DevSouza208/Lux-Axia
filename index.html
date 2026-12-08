@@ -678,7 +678,6 @@ html[data-theme] body{background:var(--workspace-bg)}
   #home-movements .flow-movement:nth-child(n+2),#home-receivables button:nth-child(n+2){display:none}
 }
 
-.home-side{display:grid;gap:10px;min-width:0}
 .home-ranking-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .home-ranking-heading small{color:var(--muted);font-size:.72rem;white-space:nowrap}
 #home-best-sellers{list-style:none;padding:0;margin:5px 0 0}
@@ -696,7 +695,6 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 
 .home-panels{align-items:stretch}
-.home-side{grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto}
 .home-panels .recipe-summary{display:flex;flex-direction:column;min-width:0}
 .home-panels .recipe-summary>.text-button{align-self:flex-start;margin-top:auto;padding-top:7px}
 @media(min-width:721px) and (min-height:570px){
@@ -705,15 +703,25 @@ html[data-theme] body{background:var(--workspace-bg)}
   .home-content{width:100%;flex:1;display:flex;flex-direction:column;margin:0 auto}
   .home-panels{flex:1}
 }
-@media(max-width:720px){
-  .home-side{grid-template-rows:auto auto auto}
-}
 
-.home-ranking-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-height:54px;padding:5px 7px;border:1px solid var(--line);border-radius:12px;background:var(--workspace-surface)}
-.home-ranking-photos figure{display:grid;justify-items:center;gap:2px;min-width:0;margin:0}
 .home-ranking-thumb{position:relative;display:grid;place-items:center;width:38px;height:38px;overflow:hidden;border-radius:8px;background:var(--field);color:var(--workspace-logo);font-size:.82rem;font-weight:700}
 .home-ranking-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.home-ranking-photos figcaption{max-width:100%;color:var(--muted);font-size:.69rem;line-height:1.2;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+
+.home-panels{grid-template-columns:minmax(0,2.05fr) minmax(0,1fr) minmax(0,1fr)}
+.home-ranking-heading{flex-wrap:wrap;gap:2px 8px}
+#home-best-sellers{display:grid;align-content:start;gap:6px;margin-top:10px}
+#home-best-sellers li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-content:initial;gap:9px;padding:5px 0}
+.home-ranking-thumb{width:clamp(36px,7dvh,62px);height:clamp(36px,7dvh,62px);border-radius:12px}
+.home-ranking-details{display:grid;gap:2px;min-width:0}
+.home-ranking-details strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-ranking-details small{color:var(--muted);font-size:.75rem}
+@media(min-width:721px) and (max-width:960px){
+  .home-panels{grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr))}
+  .home-panels .recipe-summary{padding-inline:9px}
+  #home-best-sellers li{gap:6px}
+  .home-ranking-thumb{width:34px;height:34px}
+}
+@media(max-width:720px){.home-panels{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -828,7 +836,6 @@ html[data-theme] body{background:var(--workspace-bg)}
             <div id="home-movements"></div>
             <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
           </section>
-          <div class="home-side">
           <section class="recipe-summary" aria-labelledby="home-receivables-title">
             <h3 id="home-receivables-title">A receber</h3>
             <div id="home-receivables"></div>
@@ -839,8 +846,6 @@ html[data-theme] body{background:var(--workspace-bg)}
               <ol id="home-best-sellers"></ol>
               <p id="home-best-sellers-empty" hidden>Nenhuma venda de produto no período.</p>
             </section>
-            <div class="home-ranking-photos" id="home-ranking-photos" aria-label="Fotos dos produtos mais vendidos"></div>
-          </div>
         </div>
       </div>
     </section>
@@ -3686,8 +3691,6 @@ async function showHomeOverview() {
   const bestSellers = get('home-best-sellers');
   const rankingEmpty = get('home-best-sellers-empty');
   bestSellers.replaceChildren();
-  const rankingPhotos = get('home-ranking-photos');
-  rankingPhotos.replaceChildren();
   rankingEmpty.hidden = true;
   status.textContent = 'Carregando resumo…';
   try {
@@ -3696,8 +3699,8 @@ async function showHomeOverview() {
     for (const key of keys) get('home-' + key).textContent = homeMoney(data.totals[key]);
     const ranking = data.bestSellers || [];
     rankingEmpty.hidden = Boolean(ranking.length);
-    rankingPhotos.replaceChildren(...ranking.map(item => {
-      const figure = document.createElement('figure');
+    bestSellers.replaceChildren(...ranking.map(item => {
+      const row = document.createElement('li');
       const thumb = document.createElement('div');
       thumb.className = 'home-ranking-thumb';
       thumb.textContent = item.name.trim().slice(0, 2).toLocaleUpperCase('pt-BR');
@@ -3710,19 +3713,15 @@ async function showHomeOverview() {
         image.src = recipePhotoPath(item.id);
         thumb.append(image);
       }
-      const caption = document.createElement('figcaption');
-      caption.textContent = item.name;
-      figure.append(thumb, caption);
-      return figure;
-    }));
-    bestSellers.replaceChildren(...ranking.map(item => {
-      const row = document.createElement('li');
-      const name = document.createElement('span');
+      const details = document.createElement('div');
+      details.className = 'home-ranking-details';
+      const name = document.createElement('strong');
       name.textContent = item.name;
       name.title = item.name;
-      const units = document.createElement('strong');
-      units.textContent = item.units.toLocaleString('pt-BR') + ' un.';
-      row.append(name, units);
+      const units = document.createElement('small');
+      units.textContent = item.units.toLocaleString('pt-BR') + (item.units === 1 ? ' unidade vendida' : ' unidades vendidas');
+      details.append(name, units);
+      row.append(thumb, details);
       return row;
     }));
     movements.replaceChildren(...(data.recent.length ? data.recent.map(item => {
