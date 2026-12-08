@@ -998,6 +998,22 @@ html[data-theme] body{background:var(--workspace-bg)}
 @media(min-width:440px) and (max-width:650px) and (orientation:portrait){
   #workspace #cash-panel .cash-items.product-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+@media(max-width:650px) and (orientation:portrait){
+  #workspace .product-grid:not(.cash-items)[data-view=grid]{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .product-details{padding:6px;gap:3px}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .product-details>strong,
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .add-product>strong{font-size:.77rem}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .product-details>span{font-size:.69rem}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .add-product{min-height:112px;padding:6px;gap:7px}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags{gap:3px}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags>[data-platform]{padding:3px;min-width:0}
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags span,
+  #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags strong{font-size:.64rem;line-height:1.2}
+}
+@media(min-width:460px) and (max-width:650px) and (orientation:portrait){
+  #workspace .product-grid:not(.cash-items)[data-view=grid]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
