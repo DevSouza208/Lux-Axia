@@ -1037,6 +1037,22 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
 @media(max-width:1100px) and (orientation:portrait){
   .recipe-picker-option{min-height:40px;display:flex;align-items:center}
 }
+#workspace.company-empty:has(#recipe-form:not([hidden])){overflow:visible}
+#recipe-form .recipe-layout{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+#recipe-cost-summary{position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto}
+
+@media(max-width:1100px) and (orientation:portrait){
+  #workspace #recipe-form .recipe-layout{grid-template-columns:minmax(0,1fr)}
+  #recipe-form:not([hidden]){padding-bottom:calc(var(--recipe-cost-dock-height,170px) + 8px)}
+  #recipe-form .recipe-fields :is(input,select,button){scroll-margin-bottom:calc(var(--recipe-cost-dock-height,170px) + var(--mobile-bar-height) + env(safe-area-inset-bottom) + 12px)}
+  #workspace #recipe-cost-summary{position:fixed;z-index:2;inset:auto 8px calc(var(--mobile-bar-height) + env(safe-area-inset-bottom) + 5px);padding:9px 11px;max-height:50dvh;box-shadow:0 -5px 18px #0005}
+  #recipe-cost-summary dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:6px 0}
+  #recipe-cost-summary dl div{display:grid;gap:0;align-content:start}
+  #recipe-cost-summary dt{font-size:.72rem}
+  #recipe-cost-summary dd{text-align:left;font-size:.86rem}
+  #recipe-cost-summary .recipe-summary-total{border:0;padding:0}
+  #recipe-cost-summary .submit{margin-top:2px;min-height:44px;padding-block:7px}
+}
 </style>
 </head>
 <body>
@@ -1317,7 +1333,7 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
             <div id="recipe-lines"></div>
             <p id="recipe-form-status" class="notice" role="status"></p>
           </div>
-          <aside class="recipe-summary" aria-labelledby="recipe-summary-title">
+          <aside id="recipe-cost-summary" class="recipe-summary" aria-labelledby="recipe-summary-title">
             <h3 id="recipe-summary-title">Custos da receita</h3>
             <dl>
               <div><dt>Insumos</dt><dd id="recipe-ingredients-total">—</dd></div>
@@ -2889,6 +2905,13 @@ productForm.addEventListener('submit', async event => {
 
 const recipePanel = get('recipes-panel');
 const recipeForm = get('recipe-form');
+if ('ResizeObserver' in window) {
+  const recipeCostSummary = get('recipe-cost-summary');
+  const recipeCostObserver = new ResizeObserver(() => {
+    recipeForm.style.setProperty('--recipe-cost-dock-height', recipeCostSummary.offsetHeight + 'px');
+  });
+  recipeCostObserver.observe(recipeCostSummary);
+}
 const recipeGrid = get('recipe-grid');
 const recipePhotoInput = get('recipe-photo');
 const recipePhotoPreview = get('recipe-photo-preview');
