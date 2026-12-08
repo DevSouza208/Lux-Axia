@@ -639,6 +639,44 @@ html[data-theme] body{background:var(--workspace-bg)}
 #home-receivables button:hover{color:var(--workspace-logo)}
 #home-overview-status:empty{display:none}
 @media(max-width:720px){#home-banner{padding-top:68px}.home-panels{grid-template-columns:1fr}.home-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#home-banner{min-height:clamp(140px,31dvh,255px);padding-block:18px clamp(24px,5dvh,46px)}
+#home-banner .company-avatar{width:clamp(48px,9dvh,70px);height:clamp(48px,9dvh,70px)}
+.home-content{padding-bottom:12px}
+.home-heading{margin-bottom:8px}
+.home-heading .submit{height:auto;min-height:36px}
+.home-totals{margin-bottom:8px}
+.home-panels{align-items:start;gap:10px}
+.home-panels .recipe-summary{padding:10px 12px}
+.home-panels .text-button{margin-top:5px}
+#home-movements .flow-movement{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px;padding-block:7px}
+#home-movements .flow-movement::before{inset-block:7px}
+#home-movements .flow-movement strong:first-child,#home-receivables button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#home-movements .flow-movement strong:nth-child(2){grid-column:3;grid-row:1;white-space:nowrap}
+#home-movements .flow-movement small{grid-column:2;grid-row:1;white-space:nowrap;font-size:.75rem}
+#home-receivables button{padding-block:7px;font-size:.88rem}
+#home-receivables button strong{white-space:nowrap}
+.company-main:has(#company-home:not([hidden])) #workspace-status:empty{display:none}
+@media(min-width:721px) and (max-height:550px){
+  #home-banner{min-height:120px;padding-block:12px 22px}
+  #home-movements .flow-movement:nth-child(n+4),#home-receivables button:nth-child(n+4){display:none}
+}
+@media(max-width:850px){
+  #home-movements .flow-movement{grid-template-columns:minmax(0,1fr) auto;gap:1px 8px}
+  #home-movements .flow-movement strong:nth-child(2){grid-column:2}
+  #home-movements .flow-movement small{grid-column:1;grid-row:2}
+}
+@media(max-width:720px){
+  #home-banner{min-height:clamp(132px,23dvh,190px);padding:62px 16px 24px}
+  .home-content{padding-inline:12px}
+  .home-panels{gap:7px}
+  .home-totals{gap:6px}
+  .home-totals>div{padding:6px 9px}
+  #home-movements .flow-movement:nth-child(n+3),#home-receivables button:nth-child(n+3){display:none}
+}
+@media(max-width:720px) and (max-height:620px){
+  #home-movements .flow-movement:nth-child(n+2),#home-receivables button:nth-child(n+2){display:none}
+}
 </style>
 </head>
 <body>
