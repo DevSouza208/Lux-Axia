@@ -491,6 +491,27 @@ async function handleCustomers(request, db, company) {
   ).bind(companyId, data.id).first() }, 201);
 }
 
+
+async function workspaceOverview(db, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const companyId = company.id;
+  const [totals, recent, receivables] = await db.batch([
+    db.prepare(`SELECT
+      CAST(COALESCE(SUM(CASE WHEN kind = 'sale' AND date(paid_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS sales,
+      CAST(COALESCE(SUM(CASE WHEN kind = 'exit' AND date(paid_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS expenses,
+      CAST(COALESCE(SUM(CASE WHEN paid_at IS NULL THEN 0 WHEN kind = 'exit' THEN -amount_cents ELSE amount_cents END), 0) AS TEXT) AS balance,
+      CAST(COALESCE(SUM(CASE WHEN kind = 'sale' AND paid_at IS NULL THEN amount_cents ELSE 0 END), 0) AS TEXT) AS pending
+      FROM cash_movements WHERE company_id = ?`).bind(companyId),
+    db.prepare(`SELECT kind, description, paid_at, amount_cents FROM cash_movements
+      WHERE company_id = ? AND paid_at IS NOT NULL ORDER BY paid_at DESC, id DESC LIMIT 5`).bind(companyId),
+    db.prepare(`SELECT c.id, c.first_name, c.last_name, CAST(SUM(m.amount_cents) AS TEXT) AS pending
+      FROM cash_movements m LEFT JOIN customers c ON c.company_id = m.company_id AND c.id = m.customer_id
+      WHERE m.company_id = ? AND m.kind = 'sale' AND m.paid_at IS NULL
+      GROUP BY c.id, c.first_name, c.last_name ORDER BY SUM(m.amount_cents) DESC, c.id LIMIT 4`).bind(companyId)
+  ]);
+  return json({ companyId, totals: totals.results[0], recent: recent.results, receivables: receivables.results });
+}
+
 async function handleCashFlow(request, db, route, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const companyId = company.id;
@@ -625,6 +646,7 @@ async function handle({ request, env, params }) {
     ORDER BY CASE WHEN c.id = u.active_company_id THEN 0 ELSE 1 END, c.created_at, c.id
     LIMIT 1
   `).bind(id).first();
+  if (route === 'overview' && method === 'GET') return workspaceOverview(db, company);
   if (route === 'customers') return handleCustomers(request, db, company);
   if (['cash-flow', 'cash-checkout', 'cash-payment'].includes(route)) return handleCashFlow(request, db, route, company);
   if (route === 'sales-catalog' || route === 'recipe-sale-prices' || route === 'combos') return handleSales(request, db, route, company);
