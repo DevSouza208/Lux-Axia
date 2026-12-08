@@ -946,8 +946,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   #company-home .home-heading [data-home-section="cash"],
   #company-home .home-totals > div:has(#home-pending),
   #company-home .home-panels > section[aria-labelledby="home-movements-title"],
-  #company-home #home-best-sellers > li:nth-child(n+2),
-  #company-home #home-receivables > button:nth-child(n+2){display:none}
+  #company-home #home-best-sellers > li:nth-child(n+2){display:none}
   #company-home .home-totals > div:has(#home-balance){grid-column:1/-1}
   #company-home .home-heading{min-height:0;margin-bottom:9px}
 }
@@ -955,6 +954,14 @@ html[data-theme] body{background:var(--workspace-bg)}
 @media(max-width:650px) and (orientation:portrait){
   #workspace.company-empty #company-home:not([hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - var(--mobile-bar-height) - env(safe-area-inset-bottom))}
   #workspace #company-home .home-content{width:100%;box-sizing:border-box;margin:auto auto 0;padding-bottom:10px}
+}
+
+.home-receivables-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#home-next-receivable{display:none}
+@media(max-width:650px) and (orientation:portrait){
+  #company-home #home-receivables>button:not(.current-receivable){display:none}
+  #company-home #home-receivables>button.current-receivable{display:flex}
+  #home-next-receivable:not([hidden]){display:inline-flex;align-items:center;min-height:28px;padding:0 2px;font-size:.75rem}
 }
 </style>
 </head>
@@ -1083,7 +1090,7 @@ html[data-theme] body{background:var(--workspace-bg)}
             <button class="text-button" type="button" data-home-section="cash-flow">Ver fluxo de caixa →</button>
           </section>
           <section class="recipe-summary" aria-labelledby="home-receivables-title">
-            <h3 id="home-receivables-title">A receber</h3>
+            <div class="home-receivables-heading"><h3 id="home-receivables-title">A receber</h3><button type="button" class="text-button" id="home-next-receivable" aria-controls="home-receivables" hidden>Próximo →</button></div>
             <div id="home-receivables"></div>
             <button class="text-button" type="button" data-home-section="customers">Ver clientes →</button>
           </section>
@@ -4246,6 +4253,39 @@ get('back-pricing').addEventListener('click', () => {
 const homePanel = get('company-home');
 let homeCompany;
 let homeGeneration = 0;
+let receivableTimer;
+let receivableIndex = 0;
+const receivableList = get('home-receivables');
+const nextReceivable = get('home-next-receivable');
+const reduceReceivableMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function stopReceivableCycle() {
+  clearInterval(receivableTimer);
+}
+
+function selectReceivable(index) {
+  const rows = receivableList.querySelectorAll(':scope > button');
+  if (!rows.length) return;
+  receivableIndex = (index + rows.length) % rows.length;
+  rows.forEach((row, position) => row.classList.toggle('current-receivable', position === receivableIndex));
+}
+
+function syncReceivableCycle() {
+  stopReceivableCycle();
+  const canCycle = mobilePortrait.matches && !homePanel.hidden && receivableList.children.length > 1;
+  nextReceivable.hidden = !canCycle;
+  if (!canCycle || reduceReceivableMotion.matches || document.hidden) return;
+  receivableTimer = setInterval(() => {
+    if (homePanel.hidden) { stopReceivableCycle(); return; }
+    if (!get('workspace').classList.contains('menu-open') &&
+        !receivableList.parentElement.contains(document.activeElement) &&
+        !document.querySelector('dialog[open]')) selectReceivable(receivableIndex + 1);
+  }, 5000);
+}
+nextReceivable.addEventListener('click', () => selectReceivable(receivableIndex + 1));
+mobilePortrait.addEventListener('change', syncReceivableCycle);
+reduceReceivableMotion.addEventListener('change', syncReceivableCycle);
+document.addEventListener('visibilitychange', syncReceivableCycle);
 
 homePanel.addEventListener('click', event => {
   const shortcut = event.target.closest('[data-home-section]');
@@ -4273,6 +4313,8 @@ async function showHomeOverview() {
   for (const key of keys) get('home-' + key).textContent = '—';
   movements.replaceChildren();
   receivables.replaceChildren();
+  stopReceivableCycle();
+  nextReceivable.hidden = true;
   const bestSellers = get('home-best-sellers');
   const rankingEmpty = get('home-best-sellers-empty');
   bestSellers.replaceChildren();
@@ -4335,6 +4377,8 @@ async function showHomeOverview() {
       });
       return button;
     }) : [emptyCashMessage('Nenhum pagamento pendente.')]));
+    selectReceivable(0);
+    syncReceivableCycle();
     status.textContent = '';
   } catch (error) {
     if (!homePanel.hidden && run === homeGeneration) status.textContent = error.message;
