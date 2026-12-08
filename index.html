@@ -988,6 +988,16 @@ html[data-theme] body{background:var(--workspace-bg)}
   #company-sidebar:has(#company-picker[open]){z-index:10}
   #company-picker .picker-actions{background:var(--workspace-surface);opacity:1;isolation:isolate}
 }
+
+@media(max-width:650px) and (orientation:portrait){
+  #workspace #cash-panel .cash-items.product-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  #workspace #cash-panel .cash-items .product-details{padding:5px 3px;gap:3px}
+  #workspace #cash-panel .cash-items .product-details>strong{font-size:.76rem}
+  #workspace #cash-panel .cash-items .product-price-value{font-size:.73rem}
+}
+@media(min-width:440px) and (max-width:650px) and (orientation:portrait){
+  #workspace #cash-panel .cash-items.product-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
