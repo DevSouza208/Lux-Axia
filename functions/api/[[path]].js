@@ -495,7 +495,7 @@ async function handleCustomers(request, db, company) {
 async function workspaceOverview(db, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const companyId = company.id;
-  const [totals, recent, receivables] = await db.batch([
+  const [totals, recent, receivables, bestSellers] = await db.batch([
     db.prepare(`SELECT
       CAST(COALESCE(SUM(CASE WHEN kind = 'sale' AND date(paid_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS sales,
       CAST(COALESCE(SUM(CASE WHEN kind = 'exit' AND date(paid_at, '-3 hours') = date('now', '-3 hours') THEN amount_cents ELSE 0 END), 0) AS TEXT) AS expenses,
@@ -507,9 +507,19 @@ async function workspaceOverview(db, company) {
     db.prepare(`SELECT c.id, c.first_name, c.last_name, CAST(SUM(m.amount_cents) AS TEXT) AS pending
       FROM cash_movements m LEFT JOIN customers c ON c.company_id = m.company_id AND c.id = m.customer_id
       WHERE m.company_id = ? AND m.kind = 'sale' AND m.paid_at IS NULL
-      GROUP BY c.id, c.first_name, c.last_name ORDER BY SUM(m.amount_cents) DESC, c.id LIMIT 4`).bind(companyId)
+      GROUP BY c.id, c.first_name, c.last_name ORDER BY SUM(m.amount_cents) DESC, c.id LIMIT 4`).bind(companyId),
+    db.prepare(`SELECT COALESCE(r.name, MAX(json_extract(line.value, '$.name'))) AS name,
+        SUM(json_extract(line.value, '$.units')) AS units
+      FROM cash_movements m JOIN json_each(m.items) AS line
+      LEFT JOIN recipes r ON r.company_id = m.company_id
+        AND r.id = substr(json_extract(line.value, '$.key'), 8)
+      WHERE m.company_id = ? AND m.kind = 'sale'
+        AND m.paid_at >= datetime(date('now', '-3 hours', '-29 days'), '+3 hours')
+        AND json_extract(line.value, '$.key') LIKE 'recipe:%'
+      GROUP BY json_extract(line.value, '$.key'), r.name
+      ORDER BY units DESC, name COLLATE NOCASE, json_extract(line.value, '$.key') LIMIT 3`).bind(companyId)
   ]);
-  return json({ companyId, totals: totals.results[0], recent: recent.results, receivables: receivables.results });
+  return json({ companyId, totals: totals.results[0], recent: recent.results, receivables: receivables.results, bestSellers: bestSellers.results });
 }
 
 async function handleCashFlow(request, db, route, company) {
