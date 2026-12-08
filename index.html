@@ -804,8 +804,11 @@ html[data-theme] body{background:var(--workspace-bg)}
 #settings-palette .settings-swatches small{display:block;margin-top:3px;color:var(--muted);font-size:.64rem;font-variant-numeric:tabular-nums}
 .settings-theme-grid{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
 #settings-palette .settings-theme-sample{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-height:0;background:none;border:0;border-radius:0}
-.settings-theme-sample span{display:flex;align-items:flex-end;min-width:0;min-height:43px;padding:5px;border:1px solid var(--preview-edge);border-radius:7px;background:var(--preview-bg);color:var(--preview-text);font-size:.68rem;line-height:1.15}
-.settings-theme-sample span+span{background:var(--preview-surface)}
+.settings-theme-tile{display:grid;align-content:center;justify-items:start;gap:3px;min-width:0;min-height:54px;padding:6px 8px;border:1px solid var(--preview-edge);border-radius:7px;background:var(--preview-bg);color:var(--preview-text);font-size:.72rem;line-height:1.15}
+.settings-theme-tile+.settings-theme-tile{background:var(--preview-surface)}
+.settings-theme-tile small{color:var(--preview-muted);font-size:.62rem}
+.settings-theme-accent{color:var(--preview-accent);font-weight:700}
+.settings-theme-amount{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -980,8 +983,14 @@ html[data-theme] body{background:var(--workspace-bg)}
       <label><input type="color" name="light" value="#f3f3f1"><span>Clara<small data-palette-value="light">#F3F3F1</small></span></label>
     </div>
     <div class="settings-theme-grid" aria-label="Prévia das cores">
-      <div class="palette-preview settings-theme-sample" data-mode="dark"><span>Fundo escuro</span><span>Card escuro</span></div>
-      <div class="palette-preview settings-theme-sample" data-mode="light"><span>Fundo claro</span><span>Card claro</span></div>
+      <div class="palette-preview settings-theme-sample" data-mode="dark">
+        <div class="settings-theme-tile"><small>Fundo escuro</small><strong>Hoje na loja</strong><span class="settings-theme-accent">Abrir caixa</span></div>
+        <div class="settings-theme-tile"><small>Card escuro</small><strong>Saldo do caixa</strong><span class="settings-theme-amount">R$ 125,00</span></div>
+      </div>
+      <div class="palette-preview settings-theme-sample" data-mode="light">
+        <div class="settings-theme-tile"><small>Fundo claro</small><strong>Hoje na loja</strong><span class="settings-theme-accent">Abrir caixa</span></div>
+        <div class="settings-theme-tile"><small>Card claro</small><strong>Saldo do caixa</strong><span class="settings-theme-amount">R$ 125,00</span></div>
+      </div>
     </div>
   </div>
 </fieldset>
