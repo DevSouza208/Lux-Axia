@@ -453,10 +453,6 @@ html[data-theme] body{background:var(--workspace-bg)}
 .cash-search{margin-bottom:18px}
 .cash-group+.cash-group{margin-top:20px}
 .cash-items.product-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,92px),1fr));gap:8px}
-@media(min-width:1100px){
-  .cash-items.product-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .sidebar-collapsed .cash-items.product-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
-}
 .cash-items .product-media{aspect-ratio:5/4}
 .cash-items .product-details{width:100%;box-sizing:border-box;gap:4px;padding:8px 5px;text-align:center;line-height:1.25}
 .cash-items .product-details>strong{font-size:.82rem}
@@ -482,10 +478,6 @@ html[data-theme] body{background:var(--workspace-bg)}
 .product-grid[data-view=grid] .catalog-price-tags>[data-platform]>strong{font-size:.72rem}
 @media(min-width:721px){
   .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
-}
-@media(min-width:1100px){
-  .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(6,minmax(0,1fr))}
-  .sidebar-collapsed .product-grid[data-view=grid]:not(.cash-items){grid-template-columns:repeat(7,minmax(0,1fr))}
 }
 
 #image-crop{width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 24px);padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--workspace-surface);color:var(--ink)}
@@ -842,7 +834,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 #axia-install-help button{display:block;margin-left:auto}
 
 #mobile-company-nav,#mobile-cash-review{display:none}
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty{--mobile-bar-height:60px}
   #workspace.company-empty .company-main{padding:16px 12px calc(var(--mobile-bar-height) + 16px + env(safe-area-inset-bottom))}
   #workspace.company-empty .company-main:has(#company-home:not([hidden])){padding:0 0 calc(var(--mobile-bar-height) + env(safe-area-inset-bottom))}
@@ -871,7 +863,6 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace .product-toolbar select{width:100%;min-width:0;padding-inline:6px;height:42px}
   #workspace .product-views button{height:36px;width:37px}
   #workspace .product-grid[data-view=grid]{gap:8px}
-  #workspace .product-grid:not(.cash-items)[data-view=grid]{grid-template-columns:repeat(2,minmax(0,1fr))}
   #workspace .product-grid[data-view=grid] .product-details{padding:8px}
   #workspace .product-grid[data-view=list] .product-details{gap:3px 8px}
   #workspace .product-grid[data-view=list] .catalog-price-tags{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -885,7 +876,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace .cash-heading label{min-width:0;width:min(51%,175px);font-size:.72rem}
   #workspace .cash-heading select{height:42px}
   #workspace .cash-search{margin-bottom:11px}
-  #workspace .cash-items.product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #workspace .cash-items.product-grid{gap:6px}
   #workspace .cash-items .product-media{aspect-ratio:1}
   #workspace .cash-items .product-details{padding:6px 4px}
   #workspace .cash-stepper button{min-width:38px;min-height:38px}
@@ -896,12 +887,9 @@ html[data-theme] body{background:var(--workspace-bg)}
   #checkout-dialog,#customer-form-dialog,#customer-paid-dialog{max-height:calc(100dvh - 24px);overflow:auto}
   #checkout-methods button,.checkout-answers button{min-height:44px}
 }
-@media(max-width:350px) and (orientation:portrait){
-  #workspace .cash-items.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 
 #mobile-company-close{display:none}
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty #mobile-company-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
   #workspace.company-empty .company-top{display:flex;visibility:hidden;inset:auto 0 0;width:100%;height:auto;max-height:calc(100dvh - 22px);gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 38px #0005;overscroll-behavior:contain;transform:translateY(100%);transition:transform .22s ease,visibility 0s linear .22s}
   #workspace.company-empty.menu-open .company-top{visibility:visible;transform:translateY(0);transition-delay:0s}
@@ -917,11 +905,11 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-empty .company-session{padding-top:7px}
   #workspace.company-empty #sidebar-collapse{display:none}
 }
-@media(max-width:650px) and (orientation:portrait) and (prefers-reduced-motion:reduce){
+@media(max-width:1100px) and (orientation:portrait) and (prefers-reduced-motion:reduce){
   #workspace.company-empty .company-top{transition:none}
 }
 
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty .company-top{gap:13px;padding-inline:15px}
   #workspace.company-empty .company-navigation:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 8px}
   #workspace.company-empty .company-top .company-navigation button:is([data-section="0"],[data-section="cash"]){display:none}
@@ -934,7 +922,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 
 .mobile-sheet-title,#company-navigation > button.mobile-menu-action{display:none}
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty .company-top .wordmark,#workspace.company-empty .company-sidebar-footer{display:none}
   #workspace.company-empty .mobile-sheet-title{display:block;color:var(--ink);font-size:1rem}
   #workspace.company-empty .company-top #company-navigation button.mobile-menu-action:not([hidden]){display:grid}
@@ -942,7 +930,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace.company-empty .company-top .company-navigation button[data-menu-action="picker-logout"] svg{color:#ef8e94}
 }
 
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #company-home .home-heading [data-home-section="cash"],
   #company-home .home-totals > div:has(#home-pending),
   #company-home #home-best-sellers > li:nth-child(n+2){display:none}
@@ -950,7 +938,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   #company-home .home-heading{min-height:0;margin-bottom:9px}
 }
 
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #workspace.company-empty #company-home:not([hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - var(--mobile-bar-height) - env(safe-area-inset-bottom))}
   #workspace #company-home #home-banner{flex:1 0 auto;min-height:clamp(112px,20dvh,162px);padding:12px 12px clamp(16px,3dvh,25px)}
   #workspace #company-home .home-content{flex:none;width:100%;box-sizing:border-box;margin:0 auto;padding-bottom:8px}
@@ -958,7 +946,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace #company-home .home-panels .recipe-summary{padding:8px 10px}
   #company-home #home-best-sellers li{padding-block:3px}
 }
-@media(max-width:650px) and (orientation:portrait) and (max-height:720px){
+@media(max-width:1100px) and (orientation:portrait) and (max-height:720px){
   #workspace #company-home #home-banner{min-height:105px;padding-block:9px 13px}
   #workspace #home-banner .company-avatar{width:44px;height:44px}
   #company-home .home-heading{margin-bottom:6px}
@@ -970,7 +958,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 
 .home-receivables-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #company-home #home-receivables>button:not(.current-home-slide),
   #company-home #home-movements>article:not(.current-home-slide){display:none}
   #company-home #home-receivables>button.current-home-slide{display:flex}
@@ -979,7 +967,7 @@ html[data-theme] body{background:var(--workspace-bg)}
 }
 
 #home-receivables-total{display:none}
-@media(max-width:650px) and (orientation:portrait){
+@media(max-width:1100px) and (orientation:portrait){
   #home-receivables-total{display:inline;margin-left:auto;color:var(--ink);font-size:.76rem;font-variant-numeric:tabular-nums;white-space:nowrap}
   #company-home #home-movements,#company-home #home-receivables{overflow:hidden}
 }
@@ -989,18 +977,15 @@ html[data-theme] body{background:var(--workspace-bg)}
   #company-picker .picker-actions{background:var(--workspace-surface);opacity:1;isolation:isolate}
 }
 
-@media(max-width:650px) and (orientation:portrait){
-  #workspace #cash-panel .cash-items.product-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:1100px) and (orientation:portrait){
+  #workspace #cash-panel .cash-items.product-grid{gap:6px}
   #workspace #cash-panel .cash-items .product-details{padding:5px 3px;gap:3px}
   #workspace #cash-panel .cash-items .product-details>strong{font-size:.76rem}
   #workspace #cash-panel .cash-items .product-price-value{font-size:.73rem}
 }
-@media(min-width:440px) and (max-width:650px) and (orientation:portrait){
-  #workspace #cash-panel .cash-items.product-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-}
 
-@media(max-width:650px) and (orientation:portrait){
-  #workspace .product-grid:not(.cash-items)[data-view=grid]{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+@media(max-width:1100px) and (orientation:portrait){
+  #workspace .product-grid:not(.cash-items)[data-view=grid]{gap:6px}
   #workspace .product-grid:not(.cash-items)[data-view=grid] .product-details{padding:6px;gap:3px}
   #workspace .product-grid:not(.cash-items)[data-view=grid] .product-details>strong,
   #workspace .product-grid:not(.cash-items)[data-view=grid] .add-product>strong{font-size:.77rem}
@@ -1011,8 +996,23 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags span,
   #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags strong{font-size:.64rem;line-height:1.2}
 }
-@media(min-width:460px) and (max-width:650px) and (orientation:portrait){
-  #workspace .product-grid:not(.cash-items)[data-view=grid]{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+#workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]{
+  --card-min:145px;--card-max:238px;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-min)),1fr))
+}
+#workspace #cash-panel .cash-items.product-grid{
+  --card-min:92px;--card-max:166px;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-min)),1fr))
+}
+#workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]>:is(.product-card,.add-product,.catalog-loading-card),
+#workspace #cash-panel .cash-items.product-grid>.product-card{width:100%;max-inline-size:var(--card-max);min-inline-size:0}
+@media(max-width:1100px) and (orientation:portrait){
+  #workspace.company-shell.company-empty{display:block}
+  #workspace.company-empty #company-menu-backdrop{display:none}
+  #workspace.company-empty.menu-open #company-menu-backdrop{position:fixed;z-index:4;inset:0;display:block;background:#0009;border:0}
+  #workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]{--card-min:74px;--card-max:132px}
+  #workspace #cash-panel .cash-items.product-grid{--card-min:65px;--card-max:116px}
 }
 </style>
 </head>
@@ -2146,7 +2146,7 @@ const companyMenuToggle = get('company-menu-toggle');
 const companyNavigation = get('company-navigation');
 const mobileCompanyNav = get('mobile-company-nav');
 const mobileMore = get('mobile-company-more');
-const mobilePortrait = window.matchMedia('(max-width:650px) and (orientation:portrait)');
+const mobilePortrait = window.matchMedia('(max-width:1100px) and (orientation:portrait)');
 for (const button of mobileCompanyNav.querySelectorAll('[data-mobile-section]')) {
   const original = companyNavigation.querySelector('[data-section="' + button.dataset.mobileSection + '"]');
   button.prepend(original.querySelector('svg').cloneNode(true));
