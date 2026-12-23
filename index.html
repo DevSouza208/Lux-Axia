@@ -2183,6 +2183,13 @@ function paintDraft() {
 }
 function showWorkspace(state) {
   workspaceEpoch++;
+  clearTimeout(draftTimer);
+  workspaceReads.clear();
+  showCompanyPane(null);
+  get('settings-artwork-preview').replaceChildren();
+  get('company-list').replaceChildren();
+  serviceRows=[]; serviceCompany=null; serviceEditing=null; serviceRun++;
+  get('service-list').replaceChildren();
   get('access-shell').hidden = state.signedIn;
   get('workspace').hidden = !state.signedIn;
   if (!state.signedIn) { updateCompanyPicker(null); return; }
