@@ -343,6 +343,7 @@ async function handleRecipes(request, db, route, company) {
     }
     return json({
       companyId,
+      services: services.results.map(row => ({id:row.id,name:row.name,photo:Boolean(row.photo_key),prices:Object.fromEntries(Object.keys(defaultPlatformRates).map(key=>[key,row.price_cents]))})),
       recipes: recipes.results.map(row => recipeView(row, lines.get(row.id))),
       catalog: catalog.results.map(productView),
       rates: { ...defaultPlatformRates, ...Object.fromEntries(rates.results.map(row => [row.platform, row.rate_bps])) }
@@ -404,7 +405,7 @@ async function handleSales(request, db, route, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const companyId = company.id;
   if (request.method === 'GET' && route === 'sales-catalog') {
-    const [recipes, combos, items] = await db.batch([
+    const [recipes, combos, items, services] = await db.batch([
       db.prepare(`
         SELECT r.id, r.name, r.photo_key, p.prices, p.needs_review FROM recipes r
         LEFT JOIN recipe_sale_prices p ON p.recipe_id = r.id
@@ -414,7 +415,8 @@ async function handleSales(request, db, route, company) {
       db.prepare(`
         SELECT i.combo_id, i.recipe_id, i.units FROM combo_items i JOIN combos c ON c.id = i.combo_id
         WHERE c.company_id = ? ORDER BY i.combo_id, i.recipe_id
-      `).bind(companyId)
+      `).bind(companyId),
+      db.prepare('SELECT id,name,photo_key,price_cents FROM services WHERE company_id=? AND active=1 ORDER BY name COLLATE NOCASE').bind(companyId)
     ]);
     const lines = new Map();
     for (const item of items.results) {
@@ -649,7 +651,7 @@ async function handleCashFlow(request, db, route, company) {
     ({ payment, platform, paid } = data);
     if (!(paymentMethods.includes(payment) || (!paid && payment === null)) || !Object.hasOwn(defaultPlatformRates, platform) || typeof paid !== 'boolean' ||
         !Array.isArray(data.items) || !data.items.length || data.items.length > 100 ||
-        !data.items.every(item => item && /^(recipe|combo):[0-9a-f-]{36}$/.test(item.key) &&
+        !data.items.every(item => item && /^(recipe|combo|service):[0-9a-f-]{36}$/.test(item.key) &&
           Number.isInteger(item.units) && item.units >= 1 && item.units <= 1000) ||
         new Set(data.items.map(item => item.key)).size !== data.items.length) return problem('Confira os itens e a forma de pagamento.');
     if (!paid) {
@@ -664,7 +666,8 @@ async function handleCashFlow(request, db, route, company) {
     if (!catalog?.recipes) return problem('Não foi possível consultar os preços.', 500);
     const products = new Map([
       ...catalog.recipes.map(item => ['recipe:' + item.id, item]),
-      ...catalog.combos.map(item => ['combo:' + item.id, item])
+      ...catalog.combos.map(item => ['combo:' + item.id, item]),
+      ...catalog.services.map(item => ['service:' + item.id, item])
     ]);
     const lines = [];
     let total = 0n;
