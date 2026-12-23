@@ -1006,7 +1006,7 @@ html[data-theme] body{background:var(--workspace-bg)}
   #workspace .product-grid:not(.cash-items)[data-view=grid] .catalog-price-tags strong{font-size:.64rem;line-height:1.2}
 }
 
-#workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]{
+#workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid,#service-list)[data-view=grid]{
   --card-min:145px;--card-max:238px;
   grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-min)),1fr))
 }
@@ -1014,13 +1014,13 @@ html[data-theme] body{background:var(--workspace-bg)}
   --card-min:92px;--card-max:166px;
   grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-min)),1fr))
 }
-#workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid]>:is(.product-card,.add-product,.catalog-loading-card),
+#workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid,#service-list)[data-view=grid]>:is(.product-card,.add-product,.catalog-loading-card),
 #workspace #cash-panel .cash-items.product-grid>.product-card{width:100%;max-inline-size:var(--card-max);min-inline-size:0}
 @media(max-width:1100px) and (orientation:portrait){
   #workspace.company-shell.company-empty{display:block}
   #workspace.company-empty #company-menu-backdrop{display:none}
   #workspace.company-empty.menu-open #company-menu-backdrop{position:fixed;z-index:4;inset:0;display:block;background:#0009;border:0}
-  #workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid)[data-view=grid],
+  #workspace :is(#product-grid,#recipe-grid,#pricing-grid,#combo-grid,#service-list)[data-view=grid],
   #workspace #cash-panel .cash-items.product-grid{
     --card-gap:8px;
     --card-min:116px;
@@ -1352,19 +1352,24 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
         </fieldset>
       </form>
     </section>
-    <section id="services-panel" class="company-tool" hidden>
-      <header class="settings-heading"><h2>Serviços</h2><button type="button" class="submit" id="service-new">Novo serviço</button></header>
+    <section id="services-panel" class="recipe-workspace" aria-labelledby="services-title" hidden>
+      <div class="recipe-heading" id="services-heading"><h2 id="services-title" tabindex="-1">Serviços</h2></div>
+      <div class="product-toolbar" id="services-toolbar">
+        <div class="field"><label for="service-filter">Status</label><select id="service-filter"><option value="all">Todos</option><option value="active">Ativos</option><option value="inactive">Inativos</option></select></div>
+        <div class="field"><label for="service-sort">Ordenar por</label><select id="service-sort"><option value="name">Nome (A–Z)</option><option value="price">Menor preço</option><option value="price-desc">Maior preço</option></select></div>
+        <div class="field"><label for="service-search">Buscar</label><input id="service-search" type="search" placeholder="Buscar serviços"></div>
+        <div style="margin-left:auto;display:flex;gap:4px"><button type="button" class="text-button" id="service-grid-view" aria-label="Grade" aria-pressed="true">▦</button><button type="button" class="text-button" id="service-list-view" aria-label="Lista" aria-pressed="false">☰</button></div>
+      </div>
       <p id="service-status" class="notice" role="status"></p>
-      <input id="service-search" type="search" placeholder="Buscar serviços" aria-label="Buscar serviços">
-      <form id="service-form" class="settings-card" hidden style="padding:16px; margin:16px 0">
-        <label>Nome<input id="service-name" required maxlength="100"></label>
-        <label>Preço (R$)<input id="service-price" type="number" min="0" max="9999999.99" step="0.01" required></label>
-        <label>Descrição<textarea id="service-description" maxlength="1000"></textarea></label>
-        <label>Foto<input id="service-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-        <label><input id="service-active" type="checkbox" checked> Ativo</label>
-        <button class="submit" type="submit">Salvar</button> <button type="button" id="service-cancel">Cancelar</button>
+      <div id="service-list" class="product-grid" data-view="grid"></div>
+      <form id="service-form" hidden>
+        <div class="product-form-heading"><button type="button" id="service-cancel" class="text-button">← Voltar aos serviços</button><h2 id="service-form-title">Novo serviço</h2></div>
+        <div class="recipe-layout"><div class="recipe-fields">
+          <div class="recipe-identity"><label class="recipe-photo-picker" for="service-photo" title="Adicionar ou trocar foto"><input id="service-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto do serviço"><img id="service-photo-preview" alt="" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.2"/></svg></span></label><div class="field"><label for="service-name">Nome do serviço</label><input id="service-name" required maxlength="100" placeholder="Ex. Montagem"></div></div>
+          <div class="field"><label for="service-description">Descrição (opcional)</label><textarea id="service-description" maxlength="1000"></textarea></div>
+          <label><input id="service-active" type="checkbox" checked> Serviço ativo</label>
+        </div><aside class="recipe-summary"><h3>Preço do serviço</h3><div class="field"><label for="service-price">Valor (R$)</label><input id="service-price" type="number" min="0" max="9999999.99" step="0.01" required></div><button class="submit" type="submit">Salvar serviço</button></aside></div>
       </form>
-      <div id="service-list" class="product-grid" style="margin-top:16px"></div>
     </section>
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
       <div class="products-heading">
@@ -2341,9 +2346,17 @@ function setCompanyMenu(open) {
 }
 let serviceRows = [], serviceEditing = null, serviceCompany = null, serviceRun = 0;
 function paintServices() {
-  const q = get('service-search').value.toLocaleLowerCase('pt-BR');
-  get('service-list').replaceChildren(...serviceRows.filter(x=>x.name.toLocaleLowerCase('pt-BR').includes(q)).map(x=>catalogCard(x.name,{photo:x.photo?'/api/services/'+x.id+'/photo':null,secondary:x.description,amount:formatSaleCents(x.priceCents)+(x.active?'':' · Inativo'),open:()=>editService(x)})));
+  const q=get('service-search').value.toLocaleLowerCase('pt-BR'), filter=get('service-filter').value, sort=get('service-sort').value;
+  const rows=serviceRows.filter(x=>x.name.toLocaleLowerCase('pt-BR').includes(q)&&(filter==='all'||x.active===(filter==='active'))).sort((a,b)=>sort==='price'?a.priceCents-b.priceCents:sort==='price-desc'?b.priceCents-a.priceCents:a.name.localeCompare(b.name,'pt-BR'));
+  const add=document.createElement('button'); add.type='button'; add.className='add-product'; add.innerHTML='<span aria-hidden="true">+</span><strong>Novo serviço</strong>'; add.onclick=()=>editService(null);
+  get('service-list').replaceChildren(add,...rows.map(x=>catalogCard(x.name,{photo:x.photo?'/api/services/'+x.id+'/photo':null,secondary:x.description,amount:formatSaleCents(x.priceCents)+(x.active?'':' · Inativo'),open:()=>editService(x)})));
 }
+function serviceEditor(open) {
+  get('service-form').hidden=!open;
+  for(const id of ['services-heading','services-toolbar','service-list']) get(id).hidden=open;
+}
+let servicePreviewUrl;
+function servicePreview(src) {if(servicePreviewUrl){URL.revokeObjectURL(servicePreviewUrl);servicePreviewUrl=null;} const img=get('service-photo-preview');img.hidden=!src;if(src)img.src=src;else img.removeAttribute('src');}
 function editService(x) {
   if(serviceCompany!==activeCompany?.id) return;
   serviceEditing=x?.id || null;
@@ -2352,13 +2365,15 @@ function editService(x) {
   get('service-description').value=x?.description || '';
   get('service-active').checked=x?.active ?? true;
   get('service-photo').value='';
-  get('service-form').hidden=false;
+  get('service-form-title').textContent=x?'Editar serviço':'Novo serviço';
+  servicePreview(x?.photo?'/api/services/'+x.id+'/photo':'');
+  serviceEditor(true);
   get('service-name').focus();
 }
 async function showServices() {
   showCompanyPane('services-panel');
   const run=++serviceRun, companyId=activeCompany?.id;
-  serviceCompany=companyId; serviceRows=[]; get('service-form').hidden=true; paintServices();
+  serviceCompany=companyId; serviceRows=[]; serviceEditor(false); paintServices();
   get('service-status').textContent='Carregando…';
   try {
     const r=await api('services');
@@ -2366,8 +2381,10 @@ async function showServices() {
     serviceRows=r.services; paintServices(); get('service-status').textContent='';
   } catch(e) { if(run===serviceRun) get('service-status').textContent=e.message; }
 }
-get('service-new').addEventListener('click',()=>editService(null));
-get('service-cancel').addEventListener('click',()=>get('service-form').hidden=true);
+get('service-photo').addEventListener('change',()=>{const f=get('service-photo').files[0];if(f){const url=URL.createObjectURL(f);servicePreview(url);servicePreviewUrl=url;}});
+for(const id of ['service-filter','service-sort']) get(id).addEventListener('change',paintServices);
+for(const mode of ['grid','list']) get('service-'+mode+'-view').addEventListener('click',()=>{get('service-list').dataset.view=mode;for(const m of ['grid','list'])get('service-'+m+'-view').setAttribute('aria-pressed',String(m===mode));});
+get('service-cancel').addEventListener('click',()=>serviceEditor(false));
 get('service-search').addEventListener('input',paintServices);
 get('service-form').addEventListener('submit',async e=>{
   e.preventDefault();
