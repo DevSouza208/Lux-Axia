@@ -343,7 +343,6 @@ async function handleRecipes(request, db, route, company) {
     }
     return json({
       companyId,
-      services: services.results.map(row => ({id:row.id,name:row.name,photo:Boolean(row.photo_key),prices:Object.fromEntries(Object.keys(defaultPlatformRates).map(key=>[key,row.price_cents]))})),
       recipes: recipes.results.map(row => recipeView(row, lines.get(row.id))),
       catalog: catalog.results.map(productView),
       rates: { ...defaultPlatformRates, ...Object.fromEntries(rates.results.map(row => [row.platform, row.rate_bps])) }
@@ -425,6 +424,7 @@ async function handleSales(request, db, route, company) {
     }
     return json({
       companyId,
+      services: services.results.map(row => ({id:row.id,name:row.name,photo:Boolean(row.photo_key),prices:Object.fromEntries(Object.keys(defaultPlatformRates).map(key=>[key,row.price_cents]))})),
       recipes: recipes.results.map(row => ({ id: row.id, name: row.name, photo: Boolean(row.photo_key), needsReview: Boolean(row.needs_review), prices: row.prices ? JSON.parse(row.prices) : null })),
       combos: combos.results.map(row => ({
         id: row.id, name: row.name, profitCents: row.profit_cents, needsReview: Boolean(row.needs_review), prices: JSON.parse(row.prices), items: lines.get(row.id) || []
