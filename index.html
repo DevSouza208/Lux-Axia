@@ -2026,6 +2026,7 @@ async function api(route, options = {}) {
   if (writing) invalidateWorkspaceData(route);
   try {
     const response = await fetch('/api/' + route, options);
+    if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('Servidor indisponível (HTTP ' + response.status + '). Tente novamente em instantes.');
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Não foi possível concluir.');
     return result;
