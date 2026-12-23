@@ -1176,6 +1176,7 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
       <button type="button" data-section="0" aria-current="page" title="Início" aria-label="Início"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span class="sidebar-label">Início</span></button>
       <button type="button" data-section="2" title="Insumos" aria-label="Insumos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10m-4-16 9 4"/></svg><span class="sidebar-label">Insumos</span></button>
       <button type="button" data-section="recipes" title="Produtos" aria-label="Produtos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v14H4zM3 7l2-4h14l2 4M8 11h8m-6 5h4"/></svg><span class="sidebar-label">Produtos</span></button>
+      <button type="button" data-section="services" title="Serviços" aria-label="Serviços"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 13h18"/></svg><span class="sidebar-label">Serviços</span></button>
       <button type="button" data-section="3" title="Precificação" aria-label="Precificação"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h14v20H5zM8 6h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg><span class="sidebar-label">Precificação</span></button>
       <button type="button" data-section="combos" title="Combos" aria-label="Combos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="10" height="10" rx="2"/><rect x="11" y="10" width="10" height="10" rx="2"/></svg><span class="sidebar-label">Combos</span></button>
       <button type="button" data-section="cash" title="Caixa" aria-label="Caixa"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l2 5v6H2v-6l2-5Zm2 0V4h12v5M2 14h20m-12 3h4"/></svg><span class="sidebar-label">Caixa</span></button>
@@ -1350,6 +1351,20 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
           </div>
         </fieldset>
       </form>
+    </section>
+    <section id="services-panel" class="company-tool" hidden>
+      <header class="settings-heading"><h2>Serviços</h2><button type="button" class="submit" id="service-new">Novo serviço</button></header>
+      <p id="service-status" class="notice" role="status"></p>
+      <input id="service-search" type="search" placeholder="Buscar serviços" aria-label="Buscar serviços">
+      <form id="service-form" class="settings-card" hidden style="padding:16px; margin:16px 0">
+        <label>Nome<input id="service-name" required maxlength="100"></label>
+        <label>Preço (R$)<input id="service-price" type="number" min="0" max="9999999.99" step="0.01" required></label>
+        <label>Descrição<textarea id="service-description" maxlength="1000"></textarea></label>
+        <label>Foto<input id="service-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label><input id="service-active" type="checkbox" checked> Ativo</label>
+        <button class="submit" type="submit">Salvar</button> <button type="button" id="service-cancel">Cancelar</button>
+      </form>
+      <div id="service-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:16px"></div>
     </section>
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
       <div class="products-heading">
@@ -1957,6 +1972,7 @@ function readWorkspaceData(route, companyId) {
 
 function invalidateWorkspaceData(route) {
   const scopes = {
+    services: ['services', 'sales-catalog'],
     products: ['products', 'recipes'],
     recipes: ['recipes', 'sales-catalog'],
     'platform-rates': ['recipes'],
@@ -2322,6 +2338,49 @@ function setCompanyMenu(open) {
     sidebar.removeAttribute('aria-label');
   }
 }
+let serviceRows = [], serviceEditing = null, serviceCompany = null, serviceRun = 0;
+function paintServices() {
+  const q = get('service-search').value.toLocaleLowerCase('pt-BR');
+  get('service-list').replaceChildren(...serviceRows.filter(x=>x.name.toLocaleLowerCase('pt-BR').includes(q)).map(x=>catalogCard(x.name,{photo:x.photo?'/api/services/'+x.id+'/photo':null,secondary:x.description,amount:formatSaleCents(x.priceCents)+(x.active?'':' · Inativo'),open:()=>editService(x)})));
+}
+function editService(x) {
+  serviceEditing=x?.id || null;
+  get('service-name').value=x?.name || '';
+  get('service-price').value=x ? (x.priceCents/100).toFixed(2) : '';
+  get('service-description').value=x?.description || '';
+  get('service-active').checked=x?.active ?? true;
+  get('service-photo').value='';
+  get('service-form').hidden=false;
+  get('service-name').focus();
+}
+async function showServices() {
+  showCompanyPane('services-panel');
+  const run=++serviceRun, companyId=activeCompany?.id;
+  serviceCompany=companyId; serviceRows=[]; get('service-form').hidden=true; paintServices();
+  get('service-status').textContent='Carregando…';
+  try {
+    const r=await api('services');
+    if(run!==serviceRun || activeCompany?.id!==companyId || r.companyId!==companyId) return;
+    serviceRows=r.services; paintServices(); get('service-status').textContent='';
+  } catch(e) { if(run===serviceRun) get('service-status').textContent=e.message; }
+}
+get('service-new').addEventListener('click',()=>editService(null));
+get('service-cancel').addEventListener('click',()=>get('service-form').hidden=true);
+get('service-search').addEventListener('input',paintServices);
+get('service-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const companyId=serviceCompany, button=e.submitter;
+  if(companyId!==activeCompany?.id || button.disabled) return;
+  button.disabled=true;
+  try {
+    const file=get('service-photo').files[0];
+    const r=await send('services',{companyId,id:serviceEditing||undefined,name:get('service-name').value,description:get('service-description').value,priceCents:Math.round(Number(get('service-price').value)*100),active:get('service-active').checked});
+    serviceEditing=r.service.id;
+    if(file) await api('services/'+r.service.id+'/photo',{method:'POST',headers:{'X-Axia-Company':companyId},body:file});
+    if(activeCompany?.id===companyId && !get('services-panel').hidden) await showServices();
+  } catch(e) { get('service-status').textContent=e.message; } finally {button.disabled=false;}
+});
+
 function showCompanySection(button) {
   if (button.dataset.section !== '2') showCompanyPane('company-home');
   for (const item of companyNavigation.querySelectorAll('button')) item.removeAttribute('aria-current');
@@ -2348,6 +2407,7 @@ function showCompanySection(button) {
     showCashFlow();
     return;
   }
+  if (button.dataset.section === 'services') { setCompanyMenu(false); showServices(); return; }
   if (button.dataset.section === 'customers') {
     setCompanyMenu(false);
     showCustomers();
@@ -2411,7 +2471,7 @@ function showCompanyPane(id) {
     if (button.dataset.pane === id) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
-  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel','cash-flow-panel','customers-panel']) get(pane).hidden = pane !== id;
+  for (const pane of ['company-home','company-list-panel','company-settings-panel','products-panel','recipes-panel','pricing-panel','combos-panel','cash-panel','cash-flow-panel','customers-panel','services-panel']) get(pane).hidden = pane !== id;
 }
 function closePicker() {
   companyPicker.open = false;
