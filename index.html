@@ -1364,7 +1364,7 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
         <label><input id="service-active" type="checkbox" checked> Ativo</label>
         <button class="submit" type="submit">Salvar</button> <button type="button" id="service-cancel">Cancelar</button>
       </form>
-      <div id="service-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:16px"></div>
+      <div id="service-list" class="product-grid" style="margin-top:16px"></div>
     </section>
     <section id="products-panel" class="products-panel" aria-labelledby="products-title" hidden>
       <div class="products-heading">
@@ -1532,7 +1532,7 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
             <h3 id="cash-products-title">Produtos</h3>
             <div id="cash-products" class="cash-items product-grid"></div>
           </section>
-          <section id="cash-service-group" class="cash-group" aria-labelledby="cash-services-title"><h3 id="cash-services-title">Serviços</h3><div id="cash-services" class="cash-catalog"></div></section>
+          <section id="cash-service-group" class="cash-group" aria-labelledby="cash-services-title"><h3 id="cash-services-title">Serviços</h3><div id="cash-services" class="cash-items product-grid"></div></section>
           <section id="cash-combo-group" class="cash-group" aria-labelledby="cash-combos-title">
             <h3 id="cash-combos-title">Combos</h3>
             <div id="cash-combos" class="cash-items product-grid"></div>
@@ -2345,6 +2345,7 @@ function paintServices() {
   get('service-list').replaceChildren(...serviceRows.filter(x=>x.name.toLocaleLowerCase('pt-BR').includes(q)).map(x=>catalogCard(x.name,{photo:x.photo?'/api/services/'+x.id+'/photo':null,secondary:x.description,amount:formatSaleCents(x.priceCents)+(x.active?'':' · Inativo'),open:()=>editService(x)})));
 }
 function editService(x) {
+  if(serviceCompany!==activeCompany?.id) return;
   serviceEditing=x?.id || null;
   get('service-name').value=x?.name || '';
   get('service-price').value=x ? (x.priceCents/100).toFixed(2) : '';
@@ -2376,10 +2377,10 @@ get('service-form').addEventListener('submit',async e=>{
   try {
     const file=get('service-photo').files[0];
     const r=await send('services',{companyId,id:serviceEditing||undefined,name:get('service-name').value,description:get('service-description').value,priceCents:Math.round(Number(get('service-price').value)*100),active:get('service-active').checked});
-    serviceEditing=r.service.id;
+    if(activeCompany?.id===companyId && serviceCompany===companyId) serviceEditing=r.service.id;
     if(file) await api('services/'+r.service.id+'/photo',{method:'POST',headers:{'X-Axia-Company':companyId},body:file});
     if(activeCompany?.id===companyId && !get('services-panel').hidden) await showServices();
-  } catch(e) { get('service-status').textContent=e.message; } finally {button.disabled=false;}
+  } catch(e) { if(activeCompany?.id===companyId) get('service-status').textContent=e.message; } finally {button.disabled=false;}
 });
 
 function showCompanySection(button) {
