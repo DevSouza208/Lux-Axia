@@ -214,6 +214,28 @@ async function readProductPhoto(request) {
   return type ? { file, type } : null;
 }
 
+async function handleServices(request, env, route, company) {
+  if (!company) return problem('Crie uma empresa primeiro.', 409);
+  const db = env.DB;
+  const view = r => ({id:r.id,name:r.name,description:r.description,priceCents:r.price_cents,active:Boolean(r.active),photo:Boolean(r.photo_key)});
+  if (route !== 'services') {
+    const match = route.match(/^services\/([0-9a-f-]{36})\/photo$/);
+    return match ? handleCatalogPhoto(request, env, company, 'services', match[1]) : problem('Página não encontrada.',404);
+  }
+  if (request.method === 'GET') {
+    const rows = await db.prepare('SELECT * FROM services WHERE company_id = ? ORDER BY name COLLATE NOCASE').bind(company.id).all();
+    return json({companyId:company.id,services:rows.results.map(view)});
+  }
+  if (request.method !== 'POST') return problem('Método inválido.',405);
+  const d = await bodyOf(request);
+  if (d?.companyId !== company.id) return problem('A empresa ativa mudou.',409);
+  const name = typeof d.name === 'string' ? d.name.trim() : '';
+  const description = typeof d.description === 'string' ? d.description.trim() : '';
+  if (!name || name.length > 100 || description.length > 1000 || !Number.isSafeInteger(d.priceCents) || d.priceCents < 0 || d.priceCents > 999999999 || typeof d.active !== 'boolean') return problem('Confira os dados do serviço.');
+  const row = d.id ? await db.prepare('UPDATE services SET name=?,description=?,price_cents=?,active=? WHERE id=? AND company_id=? RETURNING *').bind(name,description,d.priceCents,+d.active,d.id,company.id).first() : await db.prepare('INSERT INTO services (id,company_id,name,description,price_cents,active) VALUES (?,?,?,?,?,?) RETURNING *').bind(crypto.randomUUID(),company.id,name,description,d.priceCents,+d.active).first();
+  return row ? json({service:view(row)}) : problem('Serviço não encontrado.',404);
+}
+
 async function handleProducts({ request, env }, route, company) {
   if (!company) return problem('Crie uma empresa primeiro.', 409);
   const method = request.method;
@@ -776,6 +798,7 @@ async function handle({ request, env, params }) {
   const recipePhoto = route.match(/^recipes\/([0-9a-f-]{36})\/photo$/);
   if (recipePhoto) return handleCatalogPhoto(request, env, company, 'recipes', recipePhoto[1]);
   if (route === 'recipes' || route === 'platform-rates') return handleRecipes(request, db, route, company);
+  if (route === 'services' || route.startsWith('services/')) return handleServices(request, env, route, company);
   if (route === 'products' || route.startsWith('products/')) return handleProducts({ request, env }, route, company);
   if (method === 'GET' && route === 'companies') {
     const rows = await db.prepare('SELECT * FROM companies WHERE owner_id = ? ORDER BY created_at, id').bind(id).all();
