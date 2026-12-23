@@ -1532,6 +1532,7 @@ button.recipe-picker-trigger:disabled{opacity:.62;cursor:default}
             <h3 id="cash-products-title">Produtos</h3>
             <div id="cash-products" class="cash-items product-grid"></div>
           </section>
+          <section id="cash-service-group" class="cash-group" aria-labelledby="cash-services-title"><h3 id="cash-services-title">Serviços</h3><div id="cash-services" class="cash-catalog"></div></section>
           <section id="cash-combo-group" class="cash-group" aria-labelledby="cash-combos-title">
             <h3 id="cash-combos-title">Combos</h3>
             <div id="cash-combos" class="cash-items product-grid"></div>
@@ -3947,7 +3948,8 @@ cashPlatform.replaceChildren(...salesPlatforms.map(key => new Option(platformLab
 function cashItems() {
   return [
     ...cashCatalog.recipes.filter(item => item.prices).map(item => ({ ...item, key: 'recipe:' + item.id, kind: 'recipe' })),
-    ...cashCatalog.combos.map(item => ({ ...item, key: 'combo:' + item.id, kind: 'combo' }))
+    ...cashCatalog.combos.map(item => ({ ...item, key: 'combo:' + item.id, kind: 'combo' })),
+    ...(cashCatalog.services || []).map(item => ({ ...item, key: 'service:' + item.id, kind: 'service' }))
   ];
 }
 function cashTotal(entries, platform) {
@@ -3979,10 +3981,11 @@ function paintCashCatalog() {
   const items = cashItems().filter(item => cashSearchKey(item.name).includes(query));
   for (const [kind, id, groupId, fallback] of [
     ['recipe', 'cash-products', 'cash-product-group', 'Nenhum produto com preço salvo.'],
-    ['combo', 'cash-combos', 'cash-combo-group', 'Nenhum combo cadastrado.']
+    ['combo', 'cash-combos', 'cash-combo-group', 'Nenhum combo cadastrado.'],
+    ['service', 'cash-services', 'cash-service-group', 'Nenhum serviço ativo.']
   ]) {
     const cards = items.filter(item => item.kind === kind).map(item => catalogCard(item.name, {
-      photo: kind === 'recipe' && item.photo ? recipePhotoPath(item.id) : null,
+      photo: item.photo ? (kind === 'recipe' ? recipePhotoPath(item.id) : kind === 'service' ? '/api/services/' + item.id + '/photo' : null) : null,
       combo: kind === 'combo',
       amount: formatSaleCents(item.prices[platform]) + (item.needsReview ? ' · Revisar preço' : ''),
       open: () => setCartUnits(item.key, 1)
